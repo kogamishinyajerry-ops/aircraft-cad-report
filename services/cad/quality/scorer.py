@@ -228,16 +228,27 @@ class QualityScorer:
         - Intersection score: no self-intersections
         """
         # Curvature continuity score
+        # Use mean curvature for overall assessment - max curvature is too harsh
+        # for geometric primitives (corners have high curvature which is expected)
         curvature = self.curvature_analyzer.compute_curvature()
-        max_curvature = np.max(np.abs(curvature.gaussian_curvature))
+        abs_gaussian = np.abs(curvature.gaussian_curvature)
 
-        # High curvature indicates potential continuity issues
-        if max_curvature > 10:
-            curvature_continuity_score = max(0, 100 - (max_curvature - 10) * 5)
-        elif max_curvature > 1:
-            curvature_continuity_score = max(0, 100 - (max_curvature - 1) * 10)
+        # For primarily flat/planar surfaces, low curvature is good
+        # Use mean and variance of curvature to assess quality
+        mean_curvature = np.mean(abs_gaussian)
+        var_curvature = np.var(abs_gaussian)
+
+        # Penalize high variance (inconsistent curvature) more than high mean
+        # A cube has consistent flat faces with corners - variance matters more
+        if mean_curvature > 10:
+            curvature_continuity_score = max(0, 100 - (mean_curvature - 10) * 3)
+        elif mean_curvature > 1:
+            curvature_continuity_score = max(0, 100 - (mean_curvature - 1) * 5)
         else:
-            curvature_continuity_score = 100
+            # Low mean curvature - this is good for most CAD models
+            # Variance penalty for inconsistent curvature
+            variance_penalty = min(30, var_curvature * 50)
+            curvature_continuity_score = 100 - variance_penalty
 
         # Normal consistency score from topology validation
         topology_result = self._get_topology_result()
@@ -324,11 +335,15 @@ class QualityScorer:
         Score wall thickness adequacy (0-100).
 
         Returns 100 if all thickness measurements meet minimum requirement.
+        Returns 50 (neutral) if thickness cannot be measured (e.g., closed mesh).
         """
         try:
             thickness_result = self.thickness_analyzer.compute_thickness(
                 min_thickness=self.MIN_THICKNESS
             )
+            # If no valid measurements (e.g., closed mesh), return neutral
+            if thickness_result.total_points == 0:
+                return 50.0
             violation_ratio = thickness_result.violation_percentage / 100.0
             return max(0, 100 - violation_ratio * 200)
         except Exception:
