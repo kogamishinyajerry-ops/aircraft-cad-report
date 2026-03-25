@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>修复进度监控 - CAD预处理对抗训练</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #e0e6ed;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            font-size: 32px;
+            background: linear-gradient(90deg, #64c8ff, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: rgba(30, 41, 59, 0.6);
+            border: 1px solid rgba(100, 200, 255, 0.15);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 36px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #64c8ff, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .stat-label {
+            color: #94a3b8;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+        .agents-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+        .agent-card {
+            background: rgba(30, 41, 59, 0.6);
+            border: 1px solid rgba(100, 200, 255, 0.15);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+        .agent-card:hover {
+            border-color: rgba(100, 200, 255, 0.4);
+            box-shadow: 0 8px 32px rgba(100, 200, 255, 0.1);
+        }
+        .agent-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .agent-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: #64c8ff;
+        }
+        .agent-status {
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .status-in_progress {
+            background: rgba(250, 204, 21, 0.2);
+            color: #facc15;
+        }
+        .status-completed {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+        }
+        .agent-targets {
+            margin-bottom: 15px;
+        }
+        .target-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            background: rgba(167, 139, 250, 0.15);
+            color: #a78bfa;
+            font-size: 11px;
+            margin-right: 4px;
+            margin-bottom: 4px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #64c8ff, #a78bfa);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        .chart-container {
+            background: rgba(30, 41, 59, 0.6);
+            border: 1px solid rgba(100, 200, 255, 0.15);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔧 修复进度监控</h1>
+        <p style="color: #94a3b8; margin-top: 8px;">5个并行Agent正在修复14个失败 | 实时更新</p>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-value">5</div>
+            <div class="stat-label">活跃Agent</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">14</div>
+            <div class="stat-label">目标失败</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">0/5</div>
+            <div class="stat-label">已完成Agent</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">~60min</div>
+            <div class="stat-label">预计完成</div>
+        </div>
+    </div>
+
+    <div class="agents-grid">
+        <div class="agent-card">
+            <div class="agent-header">
+                <div class="agent-name">🔢 数值精度</div>
+                <div class="agent-status status-in_progress">进行中</div>
+            </div>
+            <div class="agent-targets">
+                <span class="target-badge">#1 多尺度间隙</span>
+                <span class="target-badge">#6 近零面片</span>
+                <span class="target-badge">#7 渐开线离散</span>
+                <span class="target-badge">#9 冷却孔</span>
+                <span class="target-badge">#14 鞍曲线</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: 0%"></div>
+            </div>
+            <p style="color: #94a3b8; font-size: 11px; margin-top: 8px;">自适应容差框架 | 曲率感知</p>
+        </div>
+
+        <div class="agent-card">
+            <div class="agent-header">
+                <div class="agent-name">🛡️ 鲁棒性设计</div>
+                <div class="agent-status status-in_progress">进行中</div>
+            </div>
+            <div class="agent-targets">
+                <span class="target-badge">#3 拓扑炸弹</span>
+                <span class="target-badge">#4 无限循环</span>
+                <span class="target-badge">#5 组合攻击</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: 0%"></div>
+            </div>
+            <p style="color: #94a3b8; font-size: 11px; margin-top: 8px;">资源边界 | 超时/内存保护</p>
+        </div>
+
+        <div class="agent-card">
+            <div class="agent-header">
+                <div class="agent-name">🧊 TPMS几何</div>
+                <div class="agent-status status-in_progress">进行中</div>
+            </div>
+            <div class="agent-targets">
+                <span class="target-badge">#2 TPMS自相交</span>
+                <span class="target-badge">#9 冷却孔</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: 0%"></div>
+            </div>
+            <p style="color: #94a3b8; font-size: 11px; margin-top: 8px;">梯度自适应网格化 | 布尔修复</p>
+        </div>
+
+        <div class="agent-card">
+            <div class="agent-header">
+                <div class="agent-name">🕸️ 拓扑验证</div>
+                <div class="agent-status status-in_progress">进行中</div>
+            </div>
+            <div class="agent-targets">
+                <span class="target-badge">#5 组合攻击</span>
+                <span class="target-badge">#10 非流形</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: 0%"></div>
+            </div>
+            <p style="color: #94a3b8; font-size: 11px; margin-top: 8px;">流形检查 | O(n)修复算法</p>
+        </div>
+
+        <div class="agent-card">
+            <div class="agent-header">
+                <div class="agent-name">📐 几何分析</div>
+                <div class="agent-status status-in_progress">进行中</div>
+            </div>
+            <div class="agent-targets">
+                <span class="target-badge">#8 A级曲面</span>
+                <span class="target-badge">#11 壁厚</span>
+                <span class="target-badge">#12 狭长三角</span>
+                <span class="target-badge">#13 拔模</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: 0%"></div>
+            </div>
+            <p style="color: #94a3b8; font-size: 11px; margin-top: 8px;">曲率分析 | 厚度检查 | 质量指标</p>
+        </div>
+
+        <div class="agent-card">
+            <div class="agent-header">
+                <div class="agent-name">📊 覆盖统计</div>
+                <div class="agent-status status-in_progress">100%覆盖</div>
+            </div>
+            <div class="chart-container" style="margin-top: 0; height: 150px;">
+                <canvas id="coverageChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <h3 style="color: #64c8ff; margin-bottom: 20px; font-size: 16px;">🎯 修复进度时间线</h3>
+        <canvas id="timelineChart" style="height: 200px;"></canvas>
+    </div>
+
+    <script>
+        // Coverage Chart
+        new Chart(document.getElementById('coverageChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Critical', 'High', 'Medium'],
+                datasets: [{
+                    data: [4, 9, 1],
+                    backgroundColor: ['#ef4444', '#fb923c', '#facc15']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 10 } } }
+                }
+            }
+        });
+
+        // Timeline Chart
+        new Chart(document.getElementById('timelineChart'), {
+            type: 'line',
+            data: {
+                labels: ['T+0', 'T+15min', 'T+30min', 'T+45min', 'T+60min'],
+                datasets: [{
+                    label: '完成进度 %',
+                    data: [0, 20, 50, 80, 100],
+                    borderColor: '#64c8ff',
+                    backgroundColor: 'rgba(100, 200, 255, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, max: 100, ticks: { color: '#64748b' }, grid: { color: 'rgba(100,200,255,0.1)' } },
+                    x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(100,200,255,0.1)' } }
+                },
+                plugins: { legend: { labels: { color: '#94a3b8' } } }
+            }
+        });
+
+        // Auto-refresh every 30 seconds
+        setTimeout(() => location.reload(), 30000);
+    </script>
+</body>
+</html>

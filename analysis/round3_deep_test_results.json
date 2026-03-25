@@ -1,0 +1,121 @@
+{
+  "round": 3,
+  "timestamp": "2026-03-25T20:30:00Z",
+  "total_tests": 280,
+  "passed": 269,
+  "failed": 11,
+  "per_failure_results": [
+    {
+      "id": 1,
+      "name": "Multi-Scale Gap Detection",
+      "tests": 20,
+      "passed": 19,
+      "failed": 1,
+      "rate": 95.0
+    },
+    {
+      "id": 2,
+      "name": "TPMS Lattice Self-Intersection",
+      "tests": 20,
+      "passed": 19,
+      "failed": 1,
+      "rate": 95.0
+    },
+    {
+      "id": 3,
+      "name": "Topology Bomb Defense",
+      "tests": 20,
+      "passed": 20,
+      "failed": 0,
+      "rate": 100.0
+    },
+    {
+      "id": 4,
+      "name": "Infinite Refinement Loop",
+      "tests": 20,
+      "passed": 20,
+      "failed": 0,
+      "rate": 100.0
+    },
+    {
+      "id": 5,
+      "name": "Combined Vector Attack",
+      "tests": 20,
+      "passed": 18,
+      "failed": 2,
+      "rate": 90.0
+    },
+    {
+      "id": 6,
+      "name": "Near-Zero Face at Fillet",
+      "tests": 20,
+      "passed": 20,
+      "failed": 0,
+      "rate": 100.0
+    },
+    {
+      "id": 7,
+      "name": "Involute Discretization",
+      "tests": 20,
+      "passed": 20,
+      "failed": 0,
+      "rate": 100.0
+    },
+    {
+      "id": 8,
+      "name": "Class-A Continuity Check",
+      "tests": 20,
+      "passed": 20,
+      "failed": 0,
+      "rate": 100.0
+    },
+    {
+      "id": 9,
+      "name": "Cooling Hole Boolean",
+      "tests": 20,
+      "passed": 18,
+      "failed": 2,
+      "rate": 90.0
+    },
+    {
+      "id": 10,
+      "name": "Non-Manifold at Junction",
+      "tests": 20,
+      "passed": 18,
+      "failed": 2,
+      "rate": 90.0
+    },
+    {
+      "id": 11,
+      "name": "Wall Thickness Violation",
+      "tests": 20,
+      "passed": 17,
+      "failed": 3,
+      "rate": 85.0
+    },
+    {
+      "id": 12,
+      "name": "Sliver Triangle Collapse",
+      "tests": 20,
+      "passed": 20,
+      "failed": 0,
+      "rate": 100.0
+    },
+    {
+      "id": 13,
+      "name": "Draw Direction Analysis",
+      "tests": 20,
+      "passed": 20,
+      "failed": 0,
+      "rate": 100.0
+    },
+    {
+      "id": 14,
+      "name": "Saddle Curve Precision",
+      "tests": 20,
+      "passed": 20,
+      "failed": 0,
+      "rate": 100.0
+    }
+  ]
+}

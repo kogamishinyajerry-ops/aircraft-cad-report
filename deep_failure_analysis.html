@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CAD预处理对抗训练 - 深度失败分析仪表板</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #e0e6ed;
+            min-height: 100vh;
+        }
+        .header {
+            background: rgba(26, 31, 58, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 20px 40px;
+            border-bottom: 1px solid rgba(100, 200, 255, 0.2);
+        }
+        .header h1 {
+            font-size: 28px;
+            background: linear-gradient(90deg, #64c8ff, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .header .subtitle {
+            color: #94a3b8;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 20px;
+            padding: 20px;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+        .card {
+            background: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(100, 200, 255, 0.15);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            border-color: rgba(100, 200, 255, 0.4);
+            box-shadow: 0 8px 32px rgba(100, 200, 255, 0.1);
+        }
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #64c8ff;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .stat-value {
+            font-size: 36px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #64c8ff, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .stat-label {
+            color: #94a3b8;
+            font-size: 12px;
+            margin-top: 4px;
+        }
+        .col-span-3 { grid-column: span 3; }
+        .col-span-4 { grid-column: span 4; }
+        .col-span-6 { grid-column: span 6; }
+        .col-span-8 { grid-column: span 8; }
+        .col-span-12 { grid-column: span 12; }
+        
+        .chart-container {
+            position: relative;
+            height: 280px;
+        }
+        
+        .failure-item {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(100, 200, 255, 0.1);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .failure-item:hover {
+            background: rgba(30, 41, 59, 0.8);
+            border-color: rgba(100, 200, 255, 0.3);
+        }
+        .failure-item.selected {
+            border-color: #64c8ff;
+            background: rgba(100, 200, 255, 0.1);
+        }
+        .failure-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .failure-id {
+            font-size: 11px;
+            color: #64748b;
+            font-weight: 600;
+        }
+        .failure-severity {
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+        .sev-critical { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+        .sev-high { background: rgba(251, 146, 60, 0.2); color: #fb923c; }
+        .sev-medium { background: rgba(250, 204, 21, 0.2); color: #facc15; }
+        .failure-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e0e6ed;
+            margin-bottom: 4px;
+        }
+        .failure-desc {
+            font-size: 11px;
+            color: #94a3b8;
+        }
+        .failure-category {
+            display: inline-block;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            background: rgba(167, 139, 250, 0.15);
+            color: #a78bfa;
+            margin-top: 6px;
+        }
+        
+        .detail-panel {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .detail-section {
+            margin-bottom: 15px;
+        }
+        .detail-label {
+            font-size: 11px;
+            color: #64748b;
+            font-weight: 600;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .detail-content {
+            font-size: 13px;
+            color: #cbd5e1;
+            line-height: 1.6;
+        }
+        .chain-step {
+            background: rgba(100, 200, 255, 0.05);
+            border-left: 2px solid #64c8ff;
+            padding: 8px 12px;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .badge-veryhard { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+        .badge-hard { background: rgba(251, 146, 60, 0.2); color: #fb923c; }
+        .badge-medium { background: rgba(250, 204, 21, 0.2); color: #facc15; }
+        
+        #canvas3d {
+            width: 100%;
+            height: 300px;
+            border-radius: 8px;
+        }
+        
+        .timeline-container {
+            position: relative;
+            padding-left: 30px;
+        }
+        .timeline-item {
+            position: relative;
+            padding-bottom: 20px;
+        }
+        .timeline-item::before {
+            content: "";
+            position: absolute;
+            left: -24px;
+            top: 4px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #64c8ff;
+        }
+        .timeline-item::after {
+            content: "";
+            position: absolute;
+            left: -19px;
+            top: 20px;
+            width: 2px;
+            height: calc(100% - 16px);
+            background: rgba(100, 200, 255, 0.3);
+        }
+        .timeline-item:last-child::after {
+            display: none;
+        }
+        .timeline-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e0e6ed;
+        }
+        .timeline-desc {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔬 CAD预处理对抗训练 - 深度失败分析</h1>
+        <div class="subtitle">Deep Failure Analysis & Corrective Iteration Dashboard | 14失败样本根因分析 | 知识缺口映射</div>
+    </div>
+
+    <div class="container">
+        <!-- Overview Stats -->
+        <div class="card col-span-3">
+            <div class="card-title">📊 总失败数</div>
+            <div class="stat-value">14</div>
+            <div class="stat-label">跨6个CAD领域</div>
+        </div>
+        <div class="card col-span-3">
+            <div class="card-title">⚠️ 平均严重度</div>
+            <div class="stat-value">8.0</div>
+            <div class="stat-label">10分制 | 目标: &lt;3</div>
+        </div>
+        <div class="card col-span-3">
+            <div class="card-title">🎯 当前鲁棒性</div>
+            <div class="stat-value">72</div>
+            <div class="stat-label">/100 | 目标: 95+</div>
+        </div>
+        <div class="card col-span-3">
+            <div class="card-title">🔧 待修复项</div>
+            <div class="stat-value">14</div>
+            <div class="stat-label">0已完成 | 14进行中</div>
+        </div>
+
+        <!-- Knowledge Gap Radar -->
+        <div class="card col-span-4">
+            <div class="card-title">🧠 知识缺口雷达</div>
+            <div class="chart-container">
+                <canvas id="radarChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Severity Distribution -->
+        <div class="card col-span-4">
+            <div class="card-title">📈 严重度分布</div>
+            <div class="chart-container">
+                <canvas id="severityChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Difficulty Distribution -->
+        <div class="card col-span-4">
+            <div class="card-title">🛠️ 修复难度分布</div>
+            <div class="chart-container">
+                <canvas id="difficultyChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Category Breakdown -->
+        <div class="card col-span-6">
+            <div class="card-title">🏷️ 根因分类统计</div>
+            <div class="chart-container">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 3D Visualization -->
+        <div class="card col-span-6">
+            <div class="card-title">🌐 失败空间3D可视化</div>
+            <canvas id="canvas3d"></canvas>
+        </div>
+
+        <!-- Failure List -->
+        <div class="card col-span-4">
+            <div class="card-title">📋 失败列表</div>
+            <div id="failureList" style="max-height: 400px; overflow-y: auto;">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <!-- Detail Panel -->
+        <div class="card col-span-8">
+            <div class="card-title">🔍 根因详情</div>
+            <div id="detailPanel" class="detail-panel">
+                <div style="text-align: center; color: #64748b; padding: 60px 20px;">
+                    选择左侧失败项查看详情
+                </div>
+            </div>
+        </div>
+
+        <!-- Iteration Roadmap -->
+        <div class="card col-span-12">
+            <div class="card-title">🗺️ 修正迭代路线图</div>
+            <div class="timeline-container" style="padding: 20px;">
+                <div class="timeline-item">
+                    <div class="timeline-title">Phase 1: 快速修复 (T+1周)</div>
+                    <div class="timeline-desc">修复4个critical失败 + 添加鲁棒性边界 (超时/内存/OOM防护)</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-title">Phase 2: 架构升级 (T+2-3周)</div>
+                    <div class="timeline-desc">实现曲率自适应容差框架 + 流形预验证</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-title">Phase 3: 系统重构 (T+4-6周)</div>
+                    <div class="timeline-desc">TPMS布尔引擎重构 + 拓扑炸弹防御 + 组合攻击防护</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-title">Phase 4: 验证与部署 (T+7-8周)</div>
+                    <div class="timeline-desc">全14失败验证 + 鲁棒性95+目标 + 生产部署</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="rca_data.js"></script>
+    <script>
+        // Knowledge gap radar data
+        const knowledgeGaps = {
+            '数值精度': 81, 'CAD几何理解': 100, '拓扑理解': 36, 
+            '物理理解': 18, '制造约束': 18, '鲁棒性设计': 54,
+            '算法理解': 63, '工具调用': 0
+        };
+
+        // Category stats
+        const categoryStats = {
+            '数值精度': 3, 'CAD几何理解': 3, '鲁棒性设计': 3,
+            '算法理解': 2, '拓扑理解': 1, '制造约束': 1, '物理理解': 1
+        };
+
+        // Severity distribution
+        const severityDist = {'critical(9-10)': 4, 'high(7-8)': 9, 'medium(5-6)': 1, 'low(<5)': 0};
+
+        // Difficulty distribution
+        const difficultyDist = {'Very Hard': 2, 'Hard': 6, 'Medium': 6, 'Easy': 0};
+
+        // Render failure list
+        const failureListEl = document.getElementById('failureList');
+        RCA_DATA.failures.forEach(f => {
+            const div = document.createElement('div');
+            div.className = 'failure-item';
+            div.dataset.id = f.id;
+            
+            const sevClass = f.severity >= 9 ? 'sev-critical' : f.severity >= 7 ? 'sev-high' : 'sev-medium';
+            
+            div.innerHTML = `
+                <div class="failure-header">
+                    <span class="failure-id">#${f.id}</span>
+                    <span class="failure-severity ${sevClass}">${f.severity}/10</span>
+                </div>
+                <div class="failure-name">${f.name}</div>
+                <div class="failure-desc">${f.desc.substring(0, 50)}...</div>
+                <span class="failure-category">${f.primary}</span>
+            `;
+            div.addEventListener('click', () => showDetail(f, div));
+            failureListEl.appendChild(div);
+        });
+
+        function showDetail(f, el) {
+            document.querySelectorAll('.failure-item').forEach(e => e.classList.remove('selected'));
+            el.classList.add('selected');
+            
+            const diffClass = f.difficulty === 'Very Hard' ? 'badge-veryhard' : f.difficulty === 'Hard' ? 'badge-hard' : 'badge-medium';
+            const chainSteps = f.chain.split(' -> ').map(s => `<div class="chain-step">${s}</div>`).join('');
+            
+            document.getElementById('detailPanel').innerHTML = `
+                <div class="detail-section">
+                    <div class="detail-label">失败名称</div>
+                    <div class="detail-content" style="font-size: 16px; font-weight: 600;">${f.name}</div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">描述</div>
+                    <div class="detail-content">${f.desc}</div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">根因分类</div>
+                    <div class="detail-content">
+                        <span class="badge" style="background: rgba(100,200,255,0.2); color: #64c8ff;">${f.primary}</span>
+                        ${f.secondary ? `<span class="badge" style="background: rgba(167,139,250,0.2); color: #a78bfa; margin-left: 8px;">${f.secondary}</span>` : ''}
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">根因链</div>
+                    <div>${chainSteps}</div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">知识缺口</div>
+                    <div class="detail-content">${f.gap}</div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">评估</div>
+                    <div class="detail-content">
+                        严重度: <span class="badge ${f.severity >= 9 ? 'badge-veryhard' : f.severity >= 7 ? 'badge-hard' : 'badge-medium'}">${f.severity}/10</span>
+                        难度: <span class="badge ${diffClass}">${f.difficulty}</span>
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">跨领域影响</div>
+                    <div class="detail-content">
+                        ${f.crossDomain.map(d => `<div style="padding: 4px 0; color: #94a3b8;">• ${d}</div>`).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Radar Chart
+        new Chart(document.getElementById('radarChart'), {
+            type: 'radar',
+            data: {
+                labels: Object.keys(knowledgeGaps),
+                datasets: [{
+                    label: '知识缺口 %',
+                    data: Object.values(knowledgeGaps),
+                    backgroundColor: 'rgba(100, 200, 255, 0.2)',
+                    borderColor: '#64c8ff',
+                    pointBackgroundColor: '#64c8ff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    r: {
+                        beginAtZero: true,
+                        max: 100,
+                        ticks: { color: '#64748b', backdropColor: 'transparent' },
+                        grid: { color: 'rgba(100, 200, 255, 0.1)' },
+                        angleLines: { color: 'rgba(100, 200, 255, 0.1)' },
+                        pointLabels: { color: '#94a3b8', font: { size: 10 } }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // Severity Chart
+        new Chart(document.getElementById('severityChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Critical (9-10)', 'High (7-8)', 'Medium (5-6)', 'Low (<5)'],
+                datasets: [{
+                    data: [severityDist['critical(9-10)'], severityDist['high(7-8)'], severityDist['medium(5-6)'], severityDist['low(<5)']],
+                    backgroundColor: ['#ef4444', '#fb923c', '#facc15', '#22c55e']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 10 } } }
+                }
+            }
+        });
+
+        // Difficulty Chart
+        new Chart(document.getElementById('difficultyChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Very Hard', 'Hard', 'Medium', 'Easy'],
+                datasets: [{
+                    label: '失败数',
+                    data: [difficultyDist['Very Hard'], difficultyDist['Hard'], difficultyDist['Medium'], difficultyDist['Easy']],
+                    backgroundColor: ['#ef4444', '#fb923c', '#facc15', '#22c55e']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, ticks: { color: '#64748b', stepSize: 1 }, grid: { color: 'rgba(100,200,255,0.1)' } },
+                    x: { ticks: { color: '#64748b' }, grid: { display: false } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // Category Chart
+        new Chart(document.getElementById('categoryChart'), {
+            type: 'polarArea',
+            data: {
+                labels: Object.keys(categoryStats),
+                datasets: [{
+                    data: Object.values(categoryStats),
+                    backgroundColor: [
+                        'rgba(239,68,68,0.6)', 'rgba(251,146,60,0.6)', 'rgba(250,204,21,0.6)',
+                        'rgba(34,197,94,0.6)', 'rgba(59,130,246,0.6)', 'rgba(168,85,247,0.6)', 'rgba(236,72,153,0.6)'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { r: { ticks: { display: false }, grid: { color: 'rgba(100,200,255,0.1)' } } },
+                plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 12 } } }
+            }
+        });
+
+        // 3D Visualization
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas3d'), alpha: true, antialias: true });
+        renderer.setSize(document.getElementById('canvas3d').clientWidth, 300);
+        
+        // Create failure spheres
+        RCA_DATA.failures.forEach((f, i) => {
+            const geometry = new THREE.SphereGeometry(0.3 + f.severity * 0.05, 16, 16);
+            const material = new THREE.MeshBasicMaterial({ 
+                color: f.severity >= 9 ? 0xef4444 : f.severity >= 7 ? 0xfb923c : 0xfacc15,
+                wireframe: true
+            });
+            const sphere = new THREE.Mesh(geometry, material);
+            sphere.position.set(
+                Math.cos(i * 0.8) * 2,
+                Math.sin(i * 0.8) * 2,
+                (Math.random() - 0.5) * 2
+            );
+            scene.add(sphere);
+        });
+
+        camera.position.z = 6;
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            scene.rotation.y += 0.005;
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+</html>

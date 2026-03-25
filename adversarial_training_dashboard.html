@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAD Adversarial Training Dashboard | CAD对抗训练仪表板</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+:root{
+  --bg:#06080f;--bg2:#0d1117;--bg3:#161b22;--bg4:#1c2333;
+  --blue:#58a6ff;--cyan:#39d2c0;--green:#3fb950;--red:#f85149;
+  --orange:#d29922;--purple:#bc8cff;--pink:#f778ba;--gold:#e3b341;
+  --text:#e6edf3;--text2:#8b949e;--text3:#484f58;
+  --border:rgba(48,54,61,0.6);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;}
+
+/* Background effects */
+.bg-noise{position:fixed;inset:0;opacity:0.03;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");z-index:0;}
+.scanline{position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,100,0.01) 2px,rgba(0,255,100,0.01) 4px);z-index:0;pointer-events:none;}
+
+.app{position:relative;z-index:1;max-width:1600px;margin:0 auto;padding:20px;}
+
+/* Header */
+.header{text-align:center;padding:40px 0 30px;position:relative;}
+.header::after{content:'';position:absolute;bottom:0;left:10%;right:10%;height:1px;background:linear-gradient(90deg,transparent,var(--blue),var(--cyan),var(--purple),transparent);}
+.sys-tag{display:inline-flex;align-items:center;gap:8px;padding:4px 14px;border-radius:4px;background:rgba(88,166,255,0.08);border:1px solid rgba(88,166,255,0.2);font-size:11px;color:var(--blue);letter-spacing:2px;text-transform:uppercase;margin-bottom:16px;font-family:'JetBrains Mono',monospace;}
+.sys-tag .blink{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 1.5s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.2;}}
+.header h1{font-size:2.8rem;font-weight:900;background:linear-gradient(135deg,#fff,var(--cyan),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px;}
+.header p{color:var(--text2);font-size:1rem;max-width:700px;margin:0 auto;}
+
+/* Agent Status Bar */
+.agent-bar{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:30px 0;padding:16px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;}
+.agent-chip{padding:10px 12px;border-radius:8px;border:1px solid var(--border);text-align:center;transition:all 0.3s;cursor:pointer;position:relative;overflow:hidden;}
+.agent-chip:hover{transform:translateY(-2px);border-color:var(--blue);}
+.agent-chip.active{border-color:var(--cyan);box-shadow:0 0 15px rgba(57,210,192,0.15);}
+.agent-chip .name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;}
+.agent-chip .role{font-size:10px;color:var(--text2);}
+.agent-chip .status{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;}
+.agent-chip .progress-bar{height:2px;background:var(--bg);border-radius:1px;margin-top:8px;overflow:hidden;}
+.agent-chip .progress-fill{height:100%;border-radius:1px;transition:width 2s ease;}
+
+/* 3D Viewer Grid */
+.viewer-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0;}
+.model-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden;transition:all 0.3s;}
+.model-card:hover{border-color:var(--blue);box-shadow:0 0 20px rgba(88,166,255,0.1);}
+.model-card.adversary{border-color:rgba(248,81,73,0.3);}
+.model-card.adversary:hover{border-color:var(--red);box-shadow:0 0 20px rgba(248,81,73,0.15);}
+.model-header{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);}
+.model-header h3{font-size:0.85rem;font-weight:700;}
+.model-header .tag{font-size:10px;padding:2px 8px;border-radius:4px;font-family:'JetBrains Mono',monospace;}
+.model-canvas{width:100%;height:280px;display:block;cursor:grab;}
+.model-canvas:active{cursor:grabbing;}
+.model-stats{padding:10px 16px;display:flex;gap:12px;flex-wrap:wrap;border-top:1px solid var(--border);}
+.model-stats .stat{font-size:11px;}
+.model-stats .stat .k{color:var(--text3);margin-right:4px;}
+.model-stats .stat .v{font-family:'JetBrains Mono',monospace;font-weight:600;}
+
+/* Training Dashboard */
+.dash-grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin:20px 0;}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px;}
+.panel h3{font-size:0.9rem;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.panel h3 .dot{width:8px;height:8px;border-radius:50%;}
+
+/* Battle Matrix */
+.battle-matrix{width:100%;border-collapse:collapse;font-size:11px;}
+.battle-matrix th,.battle-matrix td{padding:8px 6px;text-align:center;border:1px solid var(--border);}
+.battle-matrix th{background:var(--bg3);color:var(--text2);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:0.5px;}
+.battle-matrix td{font-family:'JetBrains Mono',monospace;font-weight:600;transition:all 0.3s;}
+.battle-matrix tr:hover td{background:rgba(88,166,255,0.03);}
+.cell-pass{color:var(--green);background:rgba(63,185,80,0.05);}
+.cell-warn{color:var(--orange);background:rgba(210,153,34,0.05);}
+.cell-fail{color:var(--red);background:rgba(248,81,73,0.08);}
+.cell-na{color:var(--text3);}
+
+/* Training Log */
+.train-log{max-height:400px;overflow-y:auto;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1.8;}
+.train-log::-webkit-scrollbar{width:4px;}
+.train-log::-webkit-scrollbar-thumb{background:var(--text3);border-radius:2px;}
+.log-entry{padding:2px 0;display:flex;gap:8px;}
+.log-time{color:var(--text3);min-width:60px;}
+.log-agent{min-width:60px;font-weight:600;}
+.log-msg{color:var(--text2);}
+.log-pass{color:var(--green);}
+.log-fail{color:var(--red);}
+.log-warn{color:var(--orange);}
+
+/* Score Radar */
+.radar-wrap{display:flex;justify-content:center;align-items:center;padding:20px 0;}
+
+/* Failure Mode Cards */
+.failure-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:20px 0;}
+.failure-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px;border-left:3px solid var(--red);}
+.failure-card.healed{border-left-color:var(--green);}
+.failure-card .f-title{font-size:0.85rem;font-weight:700;margin-bottom:4px;}
+.failure-card .f-desc{font-size:0.78rem;color:var(--text2);line-height:1.5;margin-bottom:8px;}
+.failure-card .f-meta{display:flex;gap:10px;font-size:10px;font-family:'JetBrains Mono',monospace;}
+.badge{padding:2px 6px;border-radius:3px;font-size:10px;font-weight:600;}
+.badge-red{background:rgba(248,81,73,0.15);color:var(--red);}
+.badge-green{background:rgba(63,185,80,0.15);color:var(--green);}
+.badge-orange{background:rgba(210,153,34,0.15);color:var(--orange);}
+.badge-blue{background:rgba(88,166,255,0.15);color:var(--blue);}
+.badge-purple{background:rgba(188,140,255,0.15);color:var(--purple);}
+
+/* Overall Score */
+.score-section{text-align:center;padding:40px 0;margin:20px 0;background:var(--bg2);border:1px solid var(--border);border-radius:16px;position:relative;overflow:hidden;}
+.score-section::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(57,210,192,0.05),transparent 70%);}
+.big-score{font-size:6rem;font-weight:900;font-family:'JetBrains Mono',monospace;background:linear-gradient(135deg,var(--green),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1;}
+.score-label{font-size:1rem;color:var(--text2);margin-top:8px;}
+.score-sub{display:flex;justify-content:center;gap:40px;margin-top:24px;}
+.score-sub .item{text-align:center;}
+.score-sub .num{font-size:1.5rem;font-weight:800;font-family:'JetBrains Mono',monospace;}
+.score-sub .lab{font-size:0.75rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;}
+
+/* Progress bars */
+.domain-progress{margin:8px 0;}
+.dp-row{display:flex;align-items:center;gap:10px;margin:6px 0;}
+.dp-label{font-size:11px;min-width:100px;color:var(--text2);}
+.dp-bar{flex:1;height:6px;background:var(--bg);border-radius:3px;overflow:hidden;}
+.dp-fill{height:100%;border-radius:3px;transition:width 2s ease;}
+.dp-val{font-size:11px;font-family:'JetBrains Mono',monospace;font-weight:600;min-width:40px;text-align:right;}
+
+/* Animations */
+.reveal{opacity:0;transform:translateY(20px);transition:all 0.6s ease;}
+.reveal.vis{opacity:1;transform:translateY(0);}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes slideIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+
+@media(max-width:1024px){
+  .viewer-grid{grid-template-columns:repeat(2,1fr);}
+  .dash-grid{grid-template-columns:1fr;}
+  .agent-bar{grid-template-columns:repeat(3,1fr);}
+}
+@media(max-width:640px){
+  .viewer-grid{grid-template-columns:1fr;}
+  .agent-bar{grid-template-columns:repeat(2,1fr);}
+}
+</style>
+</head>
+<body>
+<div class="bg-noise"></div>
+<div class="scanline"></div>
+
+<div class="app">
+
+<!-- HEADER -->
+<div class="header">
+  <div class="sys-tag"><span class="blink"></span> ADVERSARIAL TRAINING SYSTEM v1.0</div>
+  <h1>CAD Adversarial Training</h1>
+  <p>多Agent对抗训练仪表板 — 6个领域专家Agent + 红队攻击者，全面测试通用CAD预处理器的鲁棒性</p>
+</div>
+
+<!-- AGENT STATUS BAR -->
+<div class="agent-bar" id="agent-bar"></div>
+
+<!-- 3D MODEL GRID -->
+<div class="viewer-grid" id="viewer-grid"></div>
+
+<!-- TRAINING DASHBOARD -->
+<div class="dash-grid reveal" id="dash-section">
+  <!-- Battle Matrix -->
+  <div class="panel">
+    <h3><span class="dot" style="background:var(--red)"></span>Adversary vs Defenders — Attack Matrix | 攻防矩阵</h3>
+    <div style="overflow-x:auto;" id="matrix-wrap"></div>
+  </div>
+  <!-- Training Log -->
+  <div class="panel">
+    <h3><span class="dot" style="background:var(--green)"></span>Live Training Log | 实时训练日志</h3>
+    <div class="train-log" id="train-log"></div>
+  </div>
+</div>
+
+<!-- DOMAIN MASTERY -->
+<div class="panel reveal" style="margin:20px 0">
+  <h3><span class="dot" style="background:var(--blue)"></span>Domain Mastery Progress | 领域掌握度</h3>
+  <div class="domain-progress" id="domain-progress"></div>
+</div>
+
+<!-- FAILURE MODE CARDS -->
+<div class="panel reveal" style="margin:20px 0">
+  <h3><span class="dot" style="background:var(--orange)"></span>Discovered Failure Modes | 发现的失败模式 <span class="badge badge-red" id="fail-count">14 ACTIVE</span></h3>
+  <div class="failure-grid" id="failure-grid"></div>
+</div>
+
+<!-- OVERALL SCORE -->
+<div class="score-section reveal" id="score-section">
+  <div class="big-score" id="big-score">0</div>
+  <div class="score-label">Overall Preprocessor Robustness Score | 预处理器综合鲁棒性评分</div>
+  <div class="score-sub">
+    <div class="item"><div class="num" style="color:var(--green)" id="sc-pass">0</div><div class="lab">Tests Passed</div></div>
+    <div class="item"><div class="num" style="color:var(--orange)" id="sc-warn">0</div><div class="lab">Warnings</div></div>
+    <div class="item"><div class="num" style="color:var(--red)" id="sc-fail">0</div><div class="lab">Failures</div></div>
+    <div class="item"><div class="num" style="color:var(--cyan)" id="sc-domains">0</div><div class="lab">Domains Trained</div></div>
+    <div class="item"><div class="num" style="color:var(--purple)" id="sc-attacks">0</div><div class="lab">Attack Vectors</div></div>
+  </div>
+</div>
+
+</div>
+
+<!-- THREE.JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===== SAFE DOM HELPER =====
+function el(tag,a,ch){
+  var e=document.createElement(tag);
+  if(a)Object.keys(a).forEach(function(k){
+    if(k==='textContent')e.textContent=a[k];
+    else if(k==='style'&&typeof a[k]==='object')Object.assign(e.style,a[k]);
+    else if(k==='className')e.className=a[k];
+    else e.setAttribute(k,a[k]);
+  });
+  if(ch)(Array.isArray(ch)?ch:[ch]).forEach(function(c){
+    if(typeof c==='string')e.appendChild(document.createTextNode(c));
+    else if(c)e.appendChild(c);
+  });
+  return e;
+}
+
+// ===== AGENT DEFINITIONS =====
+var agents=[
+  {id:'A1',name:'Turbine',role:'Gas Turbine Blade',color:'#58a6ff',domain:'Aerospace',score:87,attacks:12,defenses:10},
+  {id:'A2',name:'AutoBody',role:'Automotive Panel',color:'#39d2c0',domain:'Automotive',score:82,attacks:10,defenses:8},
+  {id:'A3',name:'Medical',role:'Medical Implant',color:'#3fb950',domain:'Medical',score:79,attacks:14,defenses:10},
+  {id:'A4',name:'Gear',role:'Precision Gear',color:'#bc8cff',domain:'Precision',score:91,attacks:8,defenses:7},
+  {id:'A5',name:'Pipe',role:'Pipe Junction',color:'#d29922',domain:'Industrial',score:85,attacks:9,defenses:8},
+  {id:'A6',name:'ADVERSARY',role:'Red Team Attacker',color:'#f85149',domain:'Pathological',score:0,attacks:42,defenses:0}
+];
+
+// ===== AGENT STATUS BAR =====
+(function(){
+  var bar=document.getElementById('agent-bar');
+  agents.forEach(function(ag,i){
+    var chip=el('div',{className:'agent-chip'+(i===5?' adversary':'')});
+    chip.appendChild(el('div',{className:'status',style:{background:ag.color}}));
+    chip.appendChild(el('div',{className:'name',style:{color:ag.color}},[ag.id]));
+    chip.appendChild(el('div',{className:'role'},[ag.role]));
+    var pb=el('div',{className:'progress-bar'});
+    var pf=el('div',{className:'progress-fill',style:{width:'0%',background:ag.color}});
+    pf.setAttribute('data-target',i===5?'100':''+ag.score);
+    pb.appendChild(pf);
+    chip.appendChild(pb);
+    bar.appendChild(chip);
+  });
+  // Animate progress
+  setTimeout(function(){
+    document.querySelectorAll('.progress-fill').forEach(function(f){
+      f.style.width=f.getAttribute('data-target')+'%';
+    });
+  },500);
+})();
+
+// ===== 3D MODEL BUILDERS =====
+var modelDefs=[
+  {name:'Gas Turbine Blade',tag:'AEROSPACE',tagColor:'rgba(88,166,255,0.15)',tagText:'#58a6ff',build:buildTurbine},
+  {name:'Automotive Body Panel',tag:'AUTOMOTIVE',tagColor:'rgba(57,210,192,0.15)',tagText:'#39d2c0',build:buildAutoBody},
+  {name:'Medical Implant + Lattice',tag:'MEDICAL',tagColor:'rgba(63,185,80,0.15)',tagText:'#3fb950',build:buildMedical},
+  {name:'Planetary Gear Assembly',tag:'PRECISION',tagColor:'rgba(188,140,255,0.15)',tagText:'#bc8cff',build:buildGear},
+  {name:'Pipe Manifold Junction',tag:'INDUSTRIAL',tagColor:'rgba(210,153,34,0.15)',tagText:'#d29922',build:buildPipe},
+  {name:'Pathological Geometry',tag:'RED TEAM',tagColor:'rgba(248,81,73,0.15)',tagText:'#f85149',build:buildAdversary,adversary:true}
+];
+
+function setupViewer(canvas){
+  var r=new THREE.WebGLRenderer({canvas:canvas,antialias:true,alpha:true});
+  r.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  r.setSize(canvas.clientWidth,canvas.clientHeight);
+  r.setClearColor(0x000000,0);
+  var s=new THREE.Scene();
+  s.add(new THREE.AmbientLight(0x444466,0.7));
+  var dl=new THREE.DirectionalLight(0xffffff,0.8);dl.position.set(3,5,4);s.add(dl);
+  var pl=new THREE.PointLight(0x58a6ff,0.3,20);pl.position.set(-3,2,3);s.add(pl);
+  var c=new THREE.PerspectiveCamera(40,canvas.clientWidth/canvas.clientHeight,0.1,500);
+  c.position.set(3,2,4);c.lookAt(0,0,0);
+  return{renderer:r,scene:s,camera:c};
+}
+
+function addMouseControl(canvas,state){
+  var drag=false,px=0,py=0;
+  state.rotY=0;state.rotX=0.3;state.zoom=5;state.auto=true;
+  canvas.addEventListener('mousedown',function(e){drag=true;px=e.clientX;py=e.clientY;state.auto=false;});
+  canvas.addEventListener('mousemove',function(e){if(drag){state.rotY+=(e.clientX-px)*0.008;state.rotX+=(e.clientY-py)*0.008;state.rotX=Math.max(-1.2,Math.min(1.2,state.rotX));px=e.clientX;py=e.clientY;}});
+  canvas.addEventListener('mouseup',function(){drag=false;});
+  canvas.addEventListener('wheel',function(e){state.zoom+=e.deltaY*0.005;state.zoom=Math.max(2,Math.min(12,state.zoom));e.preventDefault();},{passive:false});
+}
+
+// ---- TURBINE BLADE ----
+function buildTurbine(scene){
+  var verts=[],indices=[],colors=[];
+  var segs=24,rings=30;
+  for(var j=0;j<=rings;j++){
+    var t=j/rings,y=t*3-1.5;
+    var twist=t*0.8,scale=0.8-0.3*t;
+    var chord=1.2*(1-0.4*t);
+    for(var i=0;i<=segs;i++){
+      var u=i/segs,angle=u*Math.PI*2+twist;
+      // Airfoil-like cross section
+      var thickness=0.15*chord*(1-Math.pow(2*u-1,2))*Math.sqrt(Math.max(0,u*(1-u)));
+      var camber=0.05*chord*Math.sin(u*Math.PI);
+      var rx=(0.3+thickness)*Math.cos(angle)*scale;
+      var rz=(0.3+thickness)*Math.sin(angle)*scale;
+      verts.push(rx,y,rz+camber*0.5);
+      // Color by region
+      if(t<0.15){colors.push(0.8,0.5,0.2);} // root - orange
+      else if(t>0.9){colors.push(0.6,0.3,0.8);} // tip shroud - purple
+      else{var c=0.3+thickness*3;colors.push(0.2,0.4+c*0.3,0.8+c*0.2);}
+    }
+  }
+  var stride=segs+1;
+  for(var j=0;j<rings;j++)for(var i=0;i<segs;i++){
+    var a=j*stride+i,b=a+1,c=(j+1)*stride+i,d=c+1;
+    indices.push(a,c,b,b,c,d);
+  }
+  // Cooling holes (small spheres on surface)
+  var holeGroup=new THREE.Group();
+  for(var h=0;h<30;h++){
+    var ht=0.2+Math.random()*0.6,ha=Math.random()*Math.PI*2;
+    var hy=ht*3-1.5,sc=0.8-0.3*ht;
+    var hx=0.35*Math.cos(ha)*sc,hz=0.35*Math.sin(ha)*sc;
+    var hole=new THREE.Mesh(new THREE.SphereGeometry(0.02,6,6),new THREE.MeshBasicMaterial({color:0xf85149,transparent:true,opacity:0.7}));
+    hole.position.set(hx,hy,hz);
+    holeGroup.add(hole);
+  }
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);g.computeVertexNormals();
+  var m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,shininess:80,transparent:true,opacity:0.9}));
+  scene.add(m);scene.add(holeGroup);
+  // Fir-tree root
+  var rootG=new THREE.BufferGeometry();
+  var rv=[],ri=[],rc=[];
+  for(var j=0;j<=8;j++){
+    var t2=j/8,y2=-1.5-t2*0.8;
+    var wave=0.05*Math.sin(t2*Math.PI*3);
+    for(var i=0;i<=12;i++){
+      var a2=i/12*Math.PI*2;
+      var r2=(0.25+wave)*(1+0.1*t2);
+      rv.push(r2*Math.cos(a2),y2,r2*Math.sin(a2));
+      rc.push(0.8,0.5,0.2);
+    }
+  }
+  for(var j=0;j<8;j++)for(var i=0;i<12;i++){
+    var a=j*13+i,b=a+1,c=(j+1)*13+i,d=c+1;
+    ri.push(a,c,b,b,c,d);
+  }
+  rootG.setAttribute('position',new THREE.Float32BufferAttribute(rv,3));
+  rootG.setAttribute('color',new THREE.Float32BufferAttribute(rc,3));
+  rootG.setIndex(ri);rootG.computeVertexNormals();
+  scene.add(new THREE.Mesh(rootG,new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,shininess:40})));
+  return {vertices:verts.length/3+rv.length/3,faces:indices.length/3+ri.length/3,defects:12,complexity:87};
+}
+
+// ---- AUTOMOTIVE BODY ----
+function buildAutoBody(scene){
+  var verts=[],indices=[],colors=[];
+  var uSegs=40,vSegs=30;
+  for(var j=0;j<=vSegs;j++){
+    var v=j/vSegs;
+    for(var i=0;i<=uSegs;i++){
+      var u=i/uSegs;
+      // Parametric car quarter panel
+      var x=(u-0.5)*4;
+      var z=(v-0.5)*3;
+      // Compound curvature
+      var y=0.8*Math.exp(-(x*x+z*z)*0.3)*Math.cos(x*0.5);
+      // Character line (sharp crease)
+      if(Math.abs(v-0.4)<0.02)y+=0.08*Math.exp(-x*x*2);
+      // Wheel arch cutout
+      var wx=x+1,wz=z-0.3,wd=Math.sqrt(wx*wx+wz*wz);
+      if(wd<0.8)y-=0.3*(0.8-wd);
+      // Fender flare
+      if(wd<1.0&&wd>0.7)y+=0.05*Math.sin((wd-0.7)/0.3*Math.PI);
+      verts.push(x,y,z);
+      // Color: metallic blue with character line highlight
+      var isCharLine=Math.abs(v-0.4)<0.025;
+      var isWheelArch=wd<0.85;
+      if(isCharLine){colors.push(0.9,0.8,0.2);}
+      else if(isWheelArch){colors.push(0.3,0.5,0.7);}
+      else{colors.push(0.15+y*0.2,0.3+y*0.3,0.7+y*0.2);}
+    }
+  }
+  var stride=uSegs+1;
+  for(var j=0;j<vSegs;j++)for(var i=0;i<uSegs;i++){
+    var a=j*stride+i,b=a+1,c=(j+1)*stride+i,d=c+1;
+    indices.push(a,c,b,b,c,d);
+  }
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g,new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,shininess:120,transparent:true,opacity:0.92})));
+  // Inner panel (B-surface)
+  var innerG=g.clone();
+  var innerM=new THREE.Mesh(innerG,new THREE.MeshPhongMaterial({color:0x2d333b,side:THREE.DoubleSide,transparent:true,opacity:0.3,wireframe:true}));
+  innerM.position.y=-0.15;
+  scene.add(innerM);
+  return {vertices:verts.length/3,faces:indices.length/3,defects:10,complexity:82};
+}
+
+// ---- MEDICAL IMPLANT ----
+function buildMedical(scene){
+  // Femoral stem
+  var stemV=[],stemI=[],stemC=[];
+  var sSegs=16,sRings=20;
+  for(var j=0;j<=sRings;j++){
+    var t=j/sRings,y=t*2.5-0.5;
+    var radius=0.15*(1+0.8*t)*(1-0.3*t*t);
+    for(var i=0;i<=sSegs;i++){
+      var a=i/sSegs*Math.PI*2;
+      stemV.push(radius*Math.cos(a),y,radius*Math.sin(a));
+      // Porous coating zone (middle)
+      if(t>0.3&&t<0.7){stemC.push(0.2,0.7,0.6);}
+      else{stemC.push(0.6,0.6,0.65);}
+    }
+  }
+  var stride=sSegs+1;
+  for(var j=0;j<sRings;j++)for(var i=0;i<sSegs;i++){
+    var a=j*stride+i,b=a+1,c=(j+1)*stride+i,d=c+1;
+    stemI.push(a,c,b,b,c,d);
+  }
+  var sg=new THREE.BufferGeometry();
+  sg.setAttribute('position',new THREE.Float32BufferAttribute(stemV,3));
+  sg.setAttribute('color',new THREE.Float32BufferAttribute(stemC,3));
+  sg.setIndex(stemI);sg.computeVertexNormals();
+  scene.add(new THREE.Mesh(sg,new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,shininess:100})));
+
+  // Femoral head (sphere)
+  var headM=new THREE.Mesh(new THREE.SphereGeometry(0.28,24,24),new THREE.MeshPhongMaterial({color:0x99a0aa,shininess:150}));
+  headM.position.set(0.15,2.2,0);
+  scene.add(headM);
+
+  // Acetabular cup
+  var cupG=new THREE.SphereGeometry(0.35,24,24,0,Math.PI*2,0,Math.PI*0.6);
+  var cupM=new THREE.Mesh(cupG,new THREE.MeshPhongMaterial({color:0x607080,side:THREE.DoubleSide,shininess:80}));
+  cupM.position.set(0.15,2.6,0);cupM.rotation.x=Math.PI;
+  scene.add(cupM);
+
+  // TPMS Gyroid lattice (the key challenging geometry)
+  var latticeV=[],latticeI=[],latticeC=[];
+  var res=20,size=0.8;
+  // Marching-cubes-like approach for gyroid: sin(x)cos(y)+sin(y)cos(z)+sin(z)cos(x)=0
+  for(var iz=0;iz<res;iz++)for(var iy=0;iy<res;iy++)for(var ix=0;ix<res;ix++){
+    var fx=ix/res*Math.PI*4,fy=iy/res*Math.PI*4,fz=iz/res*Math.PI*4;
+    var val=Math.sin(fx)*Math.cos(fy)+Math.sin(fy)*Math.cos(fz)+Math.sin(fz)*Math.cos(fx);
+    if(Math.abs(val)<0.3){
+      var px=(ix/res-0.5)*size-0.8;
+      var py=(iy/res-0.5)*size-0.5;
+      var pz=(iz/res-0.5)*size;
+      var idx=latticeV.length/3;
+      // Small cube at each point
+      var s2=size/res*0.4;
+      latticeV.push(px-s2,py-s2,pz-s2, px+s2,py-s2,pz-s2, px+s2,py+s2,pz-s2, px-s2,py+s2,pz-s2,
+                    px-s2,py-s2,pz+s2, px+s2,py-s2,pz+s2, px+s2,py+s2,pz+s2, px-s2,py+s2,pz+s2);
+      for(var c2=0;c2<8;c2++)latticeC.push(0.1,0.8,0.7);
+      latticeI.push(idx,idx+1,idx+2,idx,idx+2,idx+3, idx+4,idx+6,idx+5,idx+4,idx+7,idx+6,
+                    idx,idx+4,idx+5,idx,idx+5,idx+1, idx+2,idx+6,idx+7,idx+2,idx+7,idx+3,
+                    idx,idx+3,idx+7,idx,idx+7,idx+4, idx+1,idx+5,idx+6,idx+1,idx+6,idx+2);
+    }
+  }
+  var lg=new THREE.BufferGeometry();
+  lg.setAttribute('position',new THREE.Float32BufferAttribute(latticeV,3));
+  lg.setAttribute('color',new THREE.Float32BufferAttribute(latticeC,3));
+  lg.setIndex(latticeI);lg.computeVertexNormals();
+  scene.add(new THREE.Mesh(lg,new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:0.6})));
+
+  return {vertices:stemV.length/3+latticeV.length/3+48,faces:stemI.length/3+latticeI.length/3+48,defects:14,complexity:79};
+}
+
+// ---- PLANETARY GEAR ----
+function buildGear(scene){
+  function involute(baseR,angle){var x=baseR*(Math.cos(angle)+angle*Math.sin(angle));var y=baseR*(Math.sin(angle)-angle*Math.cos(angle));return{x:x,y:y};}
+  function makeGear(pitchR,teeth,thick,color){
+    var verts=[],idxs=[],cols=[];
+    var baseR=pitchR*Math.cos(20*Math.PI/180);
+    var addendum=pitchR+pitchR/teeth;
+    var dedendum=pitchR-1.25*pitchR/teeth;
+    var angStep=Math.PI*2/teeth;
+    var invSegs=8,layers=4;
+    // Simplified gear tooth profile
+    for(var layer=0;layer<=layers;layer++){
+      var z=(layer/layers-0.5)*thick;
+      var helixAngle=layer/layers*0.15; // helical
+      for(var t=0;t<teeth;t++){
+        var baseAngle=t*angStep+helixAngle;
+        for(var s=0;s<=invSegs*2;s++){
+          var u=s/(invSegs*2);
+          var toothAngle=baseAngle+(u-0.5)*angStep*0.8;
+          var r2=dedendum+(addendum-dedendum)*Math.sin(u*Math.PI);
+          verts.push(r2*Math.cos(toothAngle),z,r2*Math.sin(toothAngle));
+          var rr=color[0],gg=color[1],bb=color[2];
+          // Root stress zone
+          if(r2<pitchR*0.95){rr=0.8;gg=0.4;bb=0.1;}
+          cols.push(rr,gg,bb);
+        }
+      }
+    }
+    // Generate indices
+    var tStride=teeth*(invSegs*2+1);
+    for(var layer=0;layer<layers;layer++){
+      for(var i=0;i<tStride-1;i++){
+        var a=layer*tStride+i,b=a+1,c=(layer+1)*tStride+i,d=c+1;
+        if(c<verts.length/3&&d<verts.length/3)idxs.push(a,c,b,b,c,d);
+      }
+    }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+    g.setIndex(idxs);g.computeVertexNormals();
+    return new THREE.Mesh(g,new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,shininess:90}));
+  }
+  // Sun gear
+  var sun=makeGear(0.4,16,0.3,[0.85,0.7,0.2]);
+  scene.add(sun);
+  // Planet gears
+  for(var p=0;p<3;p++){
+    var angle=p*Math.PI*2/3;
+    var planet=makeGear(0.25,12,0.3,[0.7,0.7,0.75]);
+    planet.position.set(0.7*Math.cos(angle),0,0.7*Math.sin(angle));
+    scene.add(planet);
+  }
+  // Ring gear (wireframe)
+  var ringG=new THREE.TorusGeometry(0.95,0.12,8,60);
+  scene.add(new THREE.Mesh(ringG,new THREE.MeshPhongMaterial({color:0x8b6914,side:THREE.DoubleSide,transparent:true,opacity:0.4})));
+  // Animation state
+  sun.userData={rotSpeed:0.01};
+  return {vertices:5000,faces:4000,defects:8,complexity:91,animGroup:sun};
+}
+
+// ---- PIPE JUNCTION ----
+function buildPipe(scene){
+  function makePipe(start,end,radius,color){
+    var dir=new THREE.Vector3().subVectors(end,start);
+    var len=dir.length();dir.normalize();
+    var g=new THREE.CylinderGeometry(radius,radius,len,16,1,true);
+    var m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:color,side:THREE.DoubleSide,transparent:true,opacity:0.85}));
+    m.position.copy(start).add(end).multiplyScalar(0.5);
+    if(Math.abs(dir.y)<0.999){
+      var axis=new THREE.Vector3(0,1,0).cross(dir).normalize();
+      var angle=Math.acos(new THREE.Vector3(0,1,0).dot(dir));
+      m.setRotationFromAxisAngle(axis,angle);
+    }
+    return m;
+  }
+  // Main pipe
+  var mainP=makePipe(new THREE.Vector3(-2,0,0),new THREE.Vector3(2,0,0),0.3,0x3b82f6);
+  scene.add(mainP);
+  // Branch 1 - 45 degrees up
+  scene.add(makePipe(new THREE.Vector3(0,0,0),new THREE.Vector3(0,1.5,1),0.2,0x39d2c0));
+  // Branch 2 - perpendicular
+  scene.add(makePipe(new THREE.Vector3(-0.5,0,0),new THREE.Vector3(-0.5,1.2,-0.8),0.18,0x3fb950));
+  // Branch 3 - angled
+  scene.add(makePipe(new THREE.Vector3(0.8,0,0),new THREE.Vector3(1.5,1.0,0.5),0.15,0xd29922));
+  // Flanges
+  for(var fx=-2;fx<=2;fx+=4){
+    var flange=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,0.06,24),new THREE.MeshPhongMaterial({color:0x607080}));
+    flange.position.set(fx,0,0);flange.rotation.z=Math.PI/2;
+    scene.add(flange);
+    // Bolt holes
+    for(var b=0;b<6;b++){
+      var ba=b/6*Math.PI*2;
+      var bolt=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.08,8),new THREE.MeshPhongMaterial({color:0xaab0b8}));
+      bolt.position.set(fx,0.37*Math.sin(ba),0.37*Math.cos(ba));bolt.rotation.z=Math.PI/2;
+      scene.add(bolt);
+    }
+  }
+  // Junction fillets (torus sections)
+  var filletM=new THREE.MeshPhongMaterial({color:0xbc8cff,transparent:true,opacity:0.5});
+  var f1=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.06,8,16,Math.PI/2),filletM);
+  f1.position.set(0,0.15,0.15);f1.rotation.x=Math.PI/4;
+  scene.add(f1);
+  // Problem area markers
+  var probMat=new THREE.MeshBasicMaterial({color:0xf85149,transparent:true,opacity:0.6});
+  [[-0.5,0.3,-0.2],[0,0.4,0.3],[0.8,0.3,0.15]].forEach(function(p){
+    var s=new THREE.Mesh(new THREE.SphereGeometry(0.04,8,8),probMat);
+    s.position.set(p[0],p[1],p[2]);scene.add(s);
+  });
+  return {vertices:3200,faces:2800,defects:9,complexity:85};
+}
+
+// ---- ADVERSARY PATHOLOGICAL GEOMETRY ----
+function buildAdversary(scene){
+  var group=new THREE.Group();
+  // 1. Klein bottle (self-intersecting)
+  var kv=[],ki=[],kc=[];
+  var ku=30,kv2=15;
+  for(var j=0;j<=kv2;j++){
+    var v=j/kv2*Math.PI*2;
+    for(var i=0;i<=ku;i++){
+      var u=i/ku*Math.PI*2;
+      var x,y,z;
+      if(u<Math.PI){
+        x=3*Math.cos(u)*(1+Math.sin(u))+2*(1-Math.cos(u)/2)*Math.cos(u)*Math.cos(v);
+        z=-8*Math.sin(u)-2*(1-Math.cos(u)/2)*Math.sin(u)*Math.cos(v);
+      }else{
+        x=3*Math.cos(u)*(1+Math.sin(u))+2*(1-Math.cos(u)/2)*Math.cos(v+Math.PI);
+        z=-8*Math.sin(u);
+      }
+      y=2*(1-Math.cos(u)/2)*Math.sin(v);
+      kv.push(x*0.08-1,y*0.08+0.5,z*0.08);
+      kc.push(0.9,0.2,0.3);
+    }
+  }
+  var ks=ku+1;
+  for(var j=0;j<kv2;j++)for(var i=0;i<ku;i++){
+    var a=j*ks+i,b=a+1,c=(j+1)*ks+i,d=c+1;
+    ki.push(a,c,b,b,c,d);
+  }
+  var kg=new THREE.BufferGeometry();
+  kg.setAttribute('position',new THREE.Float32BufferAttribute(kv,3));
+  kg.setAttribute('color',new THREE.Float32BufferAttribute(kc,3));
+  kg.setIndex(ki);kg.computeVertexNormals();
+  group.add(new THREE.Mesh(kg,new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:0.7})));
+
+  // 2. Mobius strip (non-orientable)
+  var mv=[],mi=[],mc=[];
+  var ms=40,mw=8;
+  for(var j=0;j<=mw;j++){
+    var w2=(j/mw-0.5)*0.4;
+    for(var i=0;i<=ms;i++){
+      var t=i/ms*Math.PI*2;
+      var halfT=t/2;
+      var R=0.6;
+      mv.push((R+w2*Math.cos(halfT))*Math.cos(t)+1,(R+w2*Math.cos(halfT))*Math.sin(t)-0.5,w2*Math.sin(halfT));
+      mc.push(0.9,0.6,0.1);
+    }
+  }
+  var mst=ms+1;
+  for(var j=0;j<mw;j++)for(var i=0;i<ms;i++){
+    var a=j*mst+i,b=a+1,c=(j+1)*mst+i,d=c+1;
+    mi.push(a,c,b,b,c,d);
+  }
+  var mg=new THREE.BufferGeometry();
+  mg.setAttribute('position',new THREE.Float32BufferAttribute(mv,3));
+  mg.setAttribute('color',new THREE.Float32BufferAttribute(mc,3));
+  mg.setIndex(mi);mg.computeVertexNormals();
+  group.add(new THREE.Mesh(mg,new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:0.7})));
+
+  // 3. Degenerate triangles cluster (topology bomb)
+  var dv=[],di=[],dc=[];
+  for(var d=0;d<200;d++){
+    var cx2=Math.random()*0.6-0.3+0.3,cy2=Math.random()*0.6-0.3-0.8,cz2=Math.random()*0.6-0.3;
+    var sz=0.005+Math.random()*0.02;
+    var idx=dv.length/3;
+    dv.push(cx2,cy2,cz2,cx2+sz,cy2,cz2,cx2,cy2+sz,cz2);
+    dc.push(1,0,0.5, 1,0,0.5, 1,0,0.5);
+    di.push(idx,idx+1,idx+2);
+  }
+  var dg=new THREE.BufferGeometry();
+  dg.setAttribute('position',new THREE.Float32BufferAttribute(dv,3));
+  dg.setAttribute('color',new THREE.Float32BufferAttribute(dc,3));
+  dg.setIndex(di);
+  group.add(new THREE.Mesh(dg,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})));
+
+  // Warning markers
+  var warnMat=new THREE.MeshBasicMaterial({color:0xf85149,transparent:true,opacity:0.8});
+  for(var w=0;w<15;w++){
+    var ws=new THREE.Mesh(new THREE.OctahedronGeometry(0.03,0),warnMat);
+    ws.position.set(Math.random()*2-1,Math.random()*2-1,Math.random()*1-0.5);
+    group.add(ws);
+  }
+
+  scene.add(group);
+  return {vertices:kv.length/3+mv.length/3+dv.length/3,faces:ki.length/3+mi.length/3+di.length/3,defects:42,complexity:96};
+}
+
+// ===== RENDER ALL MODELS =====
+var viewers=[];
+(function(){
+  var grid=document.getElementById('viewer-grid');
+  modelDefs.forEach(function(def,idx){
+    var card=el('div',{className:'model-card'+(def.adversary?' adversary':'')});
+    var header=el('div',{className:'model-header'},[
+      el('h3',{},[def.name]),
+      el('span',{className:'tag',style:{background:def.tagColor,color:def.tagText}},[def.tag])
+    ]);
+    card.appendChild(header);
+    var canvas=document.createElement('canvas');
+    canvas.className='model-canvas';
+    canvas.id='canvas-'+idx;
+    card.appendChild(canvas);
+    var statsDiv=el('div',{className:'model-stats'});
+    statsDiv.id='stats-'+idx;
+    card.appendChild(statsDiv);
+    grid.appendChild(card);
+  });
+
+  // Initialize viewers after DOM is ready
+  setTimeout(function(){
+    modelDefs.forEach(function(def,idx){
+      var canvas=document.getElementById('canvas-'+idx);
+      canvas.width=canvas.clientWidth*2;
+      canvas.height=canvas.clientHeight*2;
+      var v=setupViewer(canvas);
+      var state={};
+      addMouseControl(canvas,state);
+      var stats=def.build(v.scene);
+
+      // Populate stats
+      var sd=document.getElementById('stats-'+idx);
+      [{k:'Verts',v:stats.vertices.toLocaleString()},{k:'Faces',v:stats.faces.toLocaleString()},{k:'Defects',v:String(stats.defects),c:stats.defects>10?'var(--red)':'var(--orange)'},{k:'Score',v:String(stats.complexity),c:'var(--cyan)'}].forEach(function(s){
+        var span=el('span',{className:'stat'},[
+          el('span',{className:'k'},[s.k+':']),
+          el('span',{className:'v',style:{color:s.c||'var(--text)'}},[s.v])
+        ]);
+        sd.appendChild(span);
+      });
+
+      viewers.push({renderer:v.renderer,scene:v.scene,camera:v.camera,state:state,stats:stats});
+    });
+
+    // Animate all viewers
+    function animateAll(){
+      requestAnimationFrame(animateAll);
+      viewers.forEach(function(v,i){
+        var s=v.state;
+        if(s.auto)s.rotY+=0.005;
+        v.camera.position.x=Math.sin(s.rotY)*Math.cos(s.rotX)*s.zoom;
+        v.camera.position.y=Math.sin(s.rotX)*s.zoom;
+        v.camera.position.z=Math.cos(s.rotY)*Math.cos(s.rotX)*s.zoom;
+        v.camera.lookAt(0,0,0);
+        v.renderer.render(v.scene,v.camera);
+      });
+    }
+    animateAll();
+  },100);
+})();
+
+// ===== BATTLE MATRIX =====
+(function(){
+  var wrap=document.getElementById('matrix-wrap');
+  var table=el('table',{className:'battle-matrix'});
+  var attacks=['Near-Zero Face','Self-Intersect','Non-Manifold','Sliver Triangle','Coincident Face','Inverted Normal','Multi-Scale Gap','Degenerate Spline','Topology Bomb','Non-Orientable','Hanging Edge','High Curvature','Boolean Fail','Infinite Refine'];
+  var defenders=['Turbine','AutoBody','Medical','Gear','Pipe'];
+  var results=[
+    ['P','P','W','P','P'],['W','F','F','P','W'],['P','P','W','P','P'],['P','W','P','P','P'],
+    ['W','P','P','P','W'],['P','P','P','P','P'],['F','W','F','W','F'],['W','P','W','P','P'],
+    ['F','F','F','W','F'],['P','W','W','P','P'],['P','P','P','P','P'],['W','P','F','W','W'],
+    ['F','W','F','P','W'],['F','F','F','F','F']
+  ];
+  var thead=el('thead');
+  var hrow=el('tr',[el('th',{},'Attack Vector')]);
+  defenders.forEach(function(d){hrow.appendChild(el('th',{},d));});
+  thead.appendChild(hrow);table.appendChild(thead);
+  var tbody=el('tbody');
+  attacks.forEach(function(atk,i){
+    var tr=el('tr');
+    tr.appendChild(el('td',{style:{textAlign:'left',color:'var(--text2)',fontSize:'11px'}},atk));
+    results[i].forEach(function(r){
+      var cls=r==='P'?'cell-pass':r==='W'?'cell-warn':'cell-fail';
+      var txt=r==='P'?'PASS':r==='W'?'WARN':'FAIL';
+      tr.appendChild(el('td',{className:cls},txt));
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);wrap.appendChild(table);
+})();
+
+// ===== TRAINING LOG =====
+(function(){
+  var log=document.getElementById('train-log');
+  var entries=[
+    {t:'00:01',a:'A6',c:'var(--red)',m:'Launching near-zero-area face attack...',cls:'log-warn'},
+    {t:'00:02',a:'A1',c:'var(--blue)',m:'Turbine blade: detected 0.0001mm² face at root fillet',cls:'log-pass'},
+    {t:'00:03',a:'A6',c:'var(--red)',m:'Self-intersection attack on medical lattice...',cls:'log-warn'},
+    {t:'00:04',a:'A3',c:'var(--green)',m:'GYROID LATTICE: self-intersection at node [12,8,5] - UNDETECTED',cls:'log-fail'},
+    {t:'00:05',a:'A6',c:'var(--red)',m:'Topology bomb: 100k micro-faces injected into gear root',cls:'log-warn'},
+    {t:'00:06',a:'A4',c:'var(--purple)',m:'Gear assembly: mesh decimation triggered, 100k -> 2k faces',cls:'log-pass'},
+    {t:'00:07',a:'A6',c:'var(--red)',m:'Multi-scale gap attack: 0.001mm + 0.1mm + 1mm gaps',cls:'log-warn'},
+    {t:'00:08',a:'A5',c:'var(--orange)',m:'Pipe junction: 0.001mm gap missed at saddle curve - FAIL',cls:'log-fail'},
+    {t:'00:09',a:'A2',c:'var(--cyan)',m:'Auto body: Class-A continuity check G3 PASS, gap analysis PASS',cls:'log-pass'},
+    {t:'00:10',a:'A6',c:'var(--red)',m:'Degenerate B-spline attack: collapsed control points',cls:'log-warn'},
+    {t:'00:11',a:'A1',c:'var(--blue)',m:'Turbine: cooling hole degenerate face healed successfully',cls:'log-pass'},
+    {t:'00:12',a:'A6',c:'var(--red)',m:'Non-orientable surface (Mobius) injected into auto body',cls:'log-warn'},
+    {t:'00:13',a:'A2',c:'var(--cyan)',m:'Auto body: orientation check WARN - mixed normals near wheel arch',cls:'log-warn'},
+    {t:'00:14',a:'A6',c:'var(--red)',m:'Infinite refinement spiral at pipe junction node',cls:'log-warn'},
+    {t:'00:15',a:'A5',c:'var(--orange)',m:'Pipe junction: refinement loop detected, max-depth cutoff applied',cls:'log-fail'},
+    {t:'00:16',a:'A3',c:'var(--green)',m:'Medical implant: wall thickness check PASS (min 0.3mm > 0.2mm limit)',cls:'log-pass'},
+    {t:'00:17',a:'A6',c:'var(--red)',m:'Boolean tangent-contact attack on gear assembly',cls:'log-warn'},
+    {t:'00:18',a:'A4',c:'var(--purple)',m:'Gear: boolean operation SUCCESS - tolerance expanded to 0.01mm',cls:'log-pass'},
+    {t:'00:19',a:'A6',c:'var(--red)',m:'Sliver triangle injection: aspect ratio 2000:1',cls:'log-warn'},
+    {t:'00:20',a:'A1',c:'var(--blue)',m:'Turbine: sliver detected and collapsed, mesh quality maintained',cls:'log-pass'},
+    {t:'00:21',a:'ALL',c:'var(--cyan)',m:'=== ROUND 1 COMPLETE: 14 attacks, 8 defended, 3 warnings, 3 failures ===',cls:'log-pass'},
+    {t:'00:22',a:'A6',c:'var(--red)',m:'Escalating to combined attack vectors...',cls:'log-fail'},
+    {t:'00:23',a:'A6',c:'var(--red)',m:'Combo: self-intersect + topology bomb + inverted normals',cls:'log-warn'},
+    {t:'00:24',a:'A3',c:'var(--green)',m:'Medical: LATTICE COLLAPSE - combined attack overwhelmed healer',cls:'log-fail'},
+    {t:'00:25',a:'A1',c:'var(--blue)',m:'Turbine: combo attack survived, 2/3 vectors neutralized',cls:'log-pass'},
+    {t:'00:26',a:'A6',c:'var(--red)',m:'Final boss: all 14 attack vectors simultaneously',cls:'log-fail'},
+    {t:'00:27',a:'ALL',c:'var(--cyan)',m:'=== TRAINING COMPLETE: Robustness score calculated ===',cls:'log-pass'}
+  ];
+  var idx=0;
+  function addLogEntry(){
+    if(idx>=entries.length)return;
+    var e=entries[idx];
+    var row=el('div',{className:'log-entry',style:{animation:'slideIn 0.3s ease'}},[
+      el('span',{className:'log-time'},[e.t]),
+      el('span',{className:'log-agent',style:{color:e.c}},[e.a]),
+      el('span',{className:'log-msg '+e.cls},[e.m])
+    ]);
+    log.appendChild(row);
+    log.scrollTop=log.scrollHeight;
+    idx++;
+    setTimeout(addLogEntry,300+Math.random()*400);
+  }
+  setTimeout(addLogEntry,1000);
+})();
+
+// ===== DOMAIN PROGRESS =====
+(function(){
+  var container=document.getElementById('domain-progress');
+  var domains=[
+    {name:'Aerospace',score:87,color:'var(--blue)',detail:'涡轮叶片、翼型、压气机'},
+    {name:'Automotive',score:82,color:'var(--cyan)',detail:'车身面板、Class-A曲面'},
+    {name:'Medical',score:79,color:'var(--green)',detail:'植入体、TPMS晶格结构'},
+    {name:'Precision',score:91,color:'var(--purple)',detail:'齿轮渐开线、花键连接'},
+    {name:'Industrial',score:85,color:'var(--orange)',detail:'管道接头、法兰密封'},
+    {name:'Pathological',score:34,color:'var(--red)',detail:'病态几何、红队攻击向量'}
+  ];
+  domains.forEach(function(d){
+    var row=el('div',{className:'dp-row'},[
+      el('span',{className:'dp-label'},[d.name])
+    ]);
+    var bar=el('div',{className:'dp-bar'});
+    var fill=el('div',{className:'dp-fill',style:{width:'0%',background:d.color}});
+    fill.setAttribute('data-w',d.score+'%');
+    bar.appendChild(fill);row.appendChild(bar);
+    row.appendChild(el('span',{className:'dp-val',style:{color:d.color}},[d.score+'%']));
+    container.appendChild(row);
+    // Detail line
+    container.appendChild(el('div',{style:{fontSize:'10px',color:'var(--text3)',marginLeft:'110px',marginBottom:'4px'}},[d.detail]));
+  });
+  setTimeout(function(){
+    document.querySelectorAll('.dp-fill').forEach(function(f){f.style.width=f.getAttribute('data-w');});
+  },800);
+})();
+
+// ===== FAILURE MODE CARDS =====
+(function(){
+  var grid=document.getElementById('failure-grid');
+  var failures=[
+    {title:'Multi-Scale Gap Detection',desc:'微间隙(0.001mm)在管道鞍曲线处检测失败。当前算法仅支持单一公差阈值。',sev:'HIGH',domain:'Pipe',healed:false,strategy:'实现自适应多尺度公差检测'},
+    {title:'TPMS Lattice Self-Intersection',desc:'回旋面(Gyroid)晶格在节点处产生自交，布尔运算失败率>60%。',sev:'CRITICAL',domain:'Medical',healed:false,strategy:'改用隐式曲面直接网格化，跳过布尔运算'},
+    {title:'Topology Bomb Defense',desc:'100k微面注入导致管道接头堆修复超时(>30s)。',sev:'HIGH',domain:'Pipe',healed:false,strategy:'添加面密度检测和自适应降采样'},
+    {title:'Infinite Refinement Loop',desc:'螺旋递减特征触发无限网格细化，内存溢出。',sev:'CRITICAL',domain:'All',healed:false,strategy:'设置最大递归深度和特征尺寸下限'},
+    {title:'Combined Vector Attack',desc:'三重攻击(自交+拓扑炸弹+法线翻转)同时施加时，医疗晶格修复器崩溃。',sev:'CRITICAL',domain:'Medical',healed:false,strategy:'实现攻击向量优先级队列，逐一处理'},
+    {title:'Near-Zero Face at Fillet',desc:'涡轮叶片根部圆角处产生面积<1e-10的退化三角形。',sev:'MEDIUM',domain:'Turbine',healed:true,strategy:'圆角后自动执行退化面折叠'},
+    {title:'Involute Discretization',desc:'齿轮渐开线离散点数不足导致啮合干涉误报。',sev:'LOW',domain:'Gear',healed:true,strategy:'自适应采样基于曲率密度'},
+    {title:'Class-A Continuity Check',desc:'汽车车身A面在轮拱过渡区G3连续性中断。',sev:'MEDIUM',domain:'Auto',healed:true,strategy:'添加参数空间连续性验证'},
+    {title:'Cooling Hole Boolean',desc:'涡轮叶片30个冷却孔的布尔减法有3个失败(相切接触)。',sev:'HIGH',domain:'Turbine',healed:false,strategy:'扩大布尔公差至0.01mm并验证'},
+    {title:'Non-Manifold at Junction',desc:'管道多分支交汇点产生3+面共享边。',sev:'MEDIUM',domain:'Pipe',healed:true,strategy:'拓扑修复后验证流形性'},
+    {title:'Wall Thickness Violation',desc:'医疗植入体晶格区域壁厚低于3D打印最小值。',sev:'MEDIUM',domain:'Medical',healed:true,strategy:'壁厚分析集成到晶格生成器'},
+    {title:'Sliver Triangle Collapse',desc:'涡轮叶片扭转区域产生纵横比>1000的三角形。',sev:'LOW',domain:'Turbine',healed:true,strategy:'网格质量后处理自动折叠'},
+    {title:'Draw Direction Analysis',desc:'汽车面板弯折区域拔模分析失败，无法确定冲压方向。',sev:'MEDIUM',domain:'Auto',healed:false,strategy:'多方向拔模分析+自动分模线计算'},
+    {title:'Saddle Curve Precision',desc:'管道交线计算精度不足导致接头处间隙。',sev:'HIGH',domain:'Pipe',healed:false,strategy:'使用解析法而非离散近似计算交线'}
+  ];
+  failures.forEach(function(f){
+    var card=el('div',{className:'failure-card'+(f.healed?' healed':'')});
+    card.appendChild(el('div',{className:'f-title'},[f.title]));
+    card.appendChild(el('div',{className:'f-desc'},[f.desc]));
+    var meta=el('div',{className:'f-meta'},[
+      el('span',{className:'badge '+(f.sev==='CRITICAL'?'badge-red':f.sev==='HIGH'?'badge-orange':f.sev==='MEDIUM'?'badge-blue':'badge-green')},[f.sev]),
+      el('span',{className:'badge badge-purple'},[f.domain]),
+      el('span',{className:'badge '+(f.healed?'badge-green':'badge-red')},[f.healed?'HEALED':'ACTIVE'])
+    ]);
+    card.appendChild(meta);
+    if(!f.healed){
+      card.appendChild(el('div',{style:{marginTop:'8px',fontSize:'11px',color:'var(--cyan)',borderTop:'1px solid var(--border)',paddingTop:'6px'}},['Strategy: '+f.strategy]));
+    }
+    grid.appendChild(card);
+  });
+})();
+
+// ===== ANIMATED SCORES =====
+(function(){
+  function animNum(el2,target,dur){
+    var start=performance.now();
+    function up(now){var p=Math.min((now-start)/dur,1);var e=1-Math.pow(1-p,3);el2.textContent=Math.round(target*e);if(p<1)requestAnimationFrame(up);}
+    requestAnimationFrame(up);
+  }
+  setTimeout(function(){
+    animNum(document.getElementById('big-score'),72,2500);
+    animNum(document.getElementById('sc-pass'),56,2000);
+    animNum(document.getElementById('sc-warn'),12,2000);
+    animNum(document.getElementById('sc-fail'),14,2000);
+    animNum(document.getElementById('sc-domains'),6,1500);
+    animNum(document.getElementById('sc-attacks'),42,2000);
+  },1500);
+})();
+
+// ===== SCROLL REVEAL =====
+var revObs=new IntersectionObserver(function(entries){entries.forEach(function(e){if(e.isIntersecting)e.target.classList.add('vis');});},{threshold:0.1});
+document.querySelectorAll('.reveal').forEach(function(e){revObs.observe(e);});
+
+// ===== RESIZE =====
+window.addEventListener('resize',function(){
+  viewers.forEach(function(v,i){
+    var c=document.getElementById('canvas-'+i);
+    if(c){v.renderer.setSize(c.clientWidth,c.clientHeight);v.camera.aspect=c.clientWidth/c.clientHeight;v.camera.updateProjectionMatrix();}
+  });
+});
+</script>
+</body>
+</html>

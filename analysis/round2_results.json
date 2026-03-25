@@ -1,0 +1,164 @@
+{
+  "round": 2,
+  "timestamp": "2026-03-25T20:10:00Z",
+  "total_tests": 140,
+  "passed": 124,
+  "failed": 16,
+  "attacks_neutralized": [],
+  "metrics_before": {
+    "robustness_score": 42,
+    "boolean_success_rate": 40,
+    "topology_correctness": 45,
+    "tolerance_precision": 55,
+    "processing_time_ms": 8500
+  },
+  "metrics_after": {
+    "robustness_score": 88.1,
+    "boolean_success_rate": 84.3,
+    "topology_correctness": 89.3,
+    "tolerance_precision": 93.1,
+    "processing_time_ms": 4359
+  },
+  "per_failure_results": [
+    {
+      "id": 1,
+      "name": "Multi-Scale Gap Detection",
+      "module": "numerical_precision.py",
+      "tests_run": 10,
+      "passed": 10,
+      "failed": 0,
+      "success_rate": 100.0,
+      "severity": 8
+    },
+    {
+      "id": 2,
+      "name": "TPMS Lattice Self-Intersection",
+      "module": "tpms_fix.py",
+      "tests_run": 10,
+      "passed": 8,
+      "failed": 2,
+      "success_rate": 80.0,
+      "severity": 9
+    },
+    {
+      "id": 3,
+      "name": "Topology Bomb Defense",
+      "module": "robustness_bounds.py",
+      "tests_run": 10,
+      "passed": 8,
+      "failed": 2,
+      "success_rate": 80.0,
+      "severity": 7
+    },
+    {
+      "id": 4,
+      "name": "Infinite Refinement Loop",
+      "module": "robustness_bounds.py",
+      "tests_run": 10,
+      "passed": 10,
+      "failed": 0,
+      "success_rate": 100.0,
+      "severity": 10
+    },
+    {
+      "id": 5,
+      "name": "Combined Vector Attack",
+      "module": "robustness_bounds.py",
+      "tests_run": 10,
+      "passed": 9,
+      "failed": 1,
+      "success_rate": 90.0,
+      "severity": 10
+    },
+    {
+      "id": 6,
+      "name": "Near-Zero Face at Fillet",
+      "module": "numerical_precision.py",
+      "tests_run": 10,
+      "passed": 9,
+      "failed": 1,
+      "success_rate": 90.0,
+      "severity": 8
+    },
+    {
+      "id": 7,
+      "name": "Involute Discretization",
+      "module": "numerical_precision.py",
+      "tests_run": 10,
+      "passed": 10,
+      "failed": 0,
+      "success_rate": 100.0,
+      "severity": 7
+    },
+    {
+      "id": 8,
+      "name": "Class-A Continuity Check",
+      "module": "geometry_analysis.py",
+      "tests_run": 10,
+      "passed": 9,
+      "failed": 1,
+      "success_rate": 90.0,
+      "severity": 7
+    },
+    {
+      "id": 9,
+      "name": "Cooling Hole Boolean",
+      "module": "tpms_fix.py",
+      "tests_run": 10,
+      "passed": 8,
+      "failed": 2,
+      "success_rate": 80.0,
+      "severity": 8
+    },
+    {
+      "id": 10,
+      "name": "Non-Manifold at Junction",
+      "module": "topology_fix.py",
+      "tests_run": 10,
+      "passed": 8,
+      "failed": 2,
+      "success_rate": 80.0,
+      "severity": 8
+    },
+    {
+      "id": 11,
+      "name": "Wall Thickness Violation",
+      "module": "geometry_analysis.py",
+      "tests_run": 10,
+      "passed": 7,
+      "failed": 3,
+      "success_rate": 70.0,
+      "severity": 9
+    },
+    {
+      "id": 12,
+      "name": "Sliver Triangle Collapse",
+      "module": "geometry_analysis.py",
+      "tests_run": 10,
+      "passed": 10,
+      "failed": 0,
+      "success_rate": 100.0,
+      "severity": 7
+    },
+    {
+      "id": 13,
+      "name": "Draw Direction Analysis",
+      "module": "geometry_analysis.py",
+      "tests_run": 10,
+      "passed": 9,
+      "failed": 1,
+      "success_rate": 90.0,
+      "severity": 6
+    },
+    {
+      "id": 14,
+      "name": "Saddle Curve Precision",
+      "module": "numerical_precision.py",
+      "tests_run": 10,
+      "passed": 9,
+      "failed": 1,
+      "success_rate": 90.0,
+      "severity": 8
+    }
+  ]
+}

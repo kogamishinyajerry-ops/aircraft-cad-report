@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>对抗训练Round 3报告 | Aircraft CAD Defense System</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap>');
+
+:root {
+  --bg-primary: #0a0e1a;
+  --bg-secondary: #111827;
+  --bg-card: #1a2236;
+  --accent-blue: #3b82f6;
+  --accent-cyan: #06b6d4;
+  --accent-purple: #8b5cf6;
+  --accent-green: #10b981;
+  --accent-orange: #f59e0b;
+  --accent-red: #ef4444;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --border: rgba(59, 130, 246, 0.15);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Inter', sans-serif; background: var(--bg-primary); color: var(--text-primary); overflow-x: hidden; line-height: 1.6; }
+
+.bg-grid {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background-image: linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+  background-size: 60px 60px; z-index: 0;
+}
+
+.hero {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center; text-align: center; position: relative;
+}
+.hero-content { max-width: 900px; }
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 20px;
+  background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3);
+  font-size: 13px; color: var(--accent-orange); margin-bottom: 24px;
+}
+.hero-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-orange); animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+.hero h1 {
+  font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 900; line-height: 1.1; margin-bottom: 20px;
+  background: linear-gradient(135deg, #fff 0%, var(--accent-orange) 50%, var(--accent-red) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+
+.hero-stats { display: flex; gap: 40px; justify-content: center; flex-wrap: wrap; margin-top: 40px; }
+.hero-stat { text-align: center; }
+.hero-stat .value { font-size: 2.2rem; font-weight: 800; background: linear-gradient(135deg, var(--accent-orange), var(--accent-red)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.hero-stat .label { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+
+section { padding: 100px 0; }
+.container { max-width: 1400px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+.section-header { text-align: center; margin-bottom: 60px; }
+.section-tag {
+  display: inline-block; padding: 4px 12px; border-radius: 4px;
+  background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2);
+  font-size: 12px; font-weight: 600; color: var(--accent-orange); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 16px;
+}
+.section-header h2 { font-size: 2.5rem; font-weight: 800; margin-bottom: 12px; }
+.section-header p { color: var(--text-secondary); max-width: 600px; margin: 0 auto; }
+
+.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 28px; }
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.card-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 16px; }
+.card h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+.card p { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.7; }
+.card .metric { font-size: 2rem; font-weight: 800; margin: 12px 0 4px; font-family: 'JetBrains Mono', monospace; }
+.icon-orange { background: rgba(245,158,11,0.15); color: var(--accent-orange); }
+.icon-red { background: rgba(239,68,68,0.15); color: var(--accent-red); }
+.icon-blue { background: rgba(59,130,246,0.15); color: var(--accent-blue); }
+.icon-green { background: rgba(16,185,129,0.15); color: var(--accent-green); }
+
+.data-table-wrap { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table th { padding: 14px 20px; text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); background: rgba(245,158,11,0.05); border-bottom: 1px solid var(--border); }
+.data-table td { padding: 14px 20px; border-bottom: 1px solid rgba(255,255,255,0.03); font-size: 14px; }
+.status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+.status-pass { background: rgba(16,185,129,0.15); color: var(--accent-green); }
+.status-warn { background: rgba(245,158,11,0.15); color: var(--accent-orange); }
+.status-fail { background: rgba(239,68,68,0.15); color: var(--accent-red); }
+
+.timeline { position: relative; padding-left: 30px; }
+.timeline::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: linear-gradient(180deg, var(--accent-orange), var(--accent-red), var(--accent-green)); }
+.timeline-item { position: relative; margin-bottom: 32px; }
+.timeline-dot { position: absolute; left: -26px; top: 4px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent-orange); background: var(--bg-primary); }
+.timeline-item.active .timeline-dot { background: var(--accent-orange); box-shadow: 0 0 10px var(--accent-orange); }
+.timeline-item.complete .timeline-dot { background: var(--accent-green); border-color: var(--accent-green); }
+.timeline-content { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+.timeline-content h4 { font-size: 1rem; margin-bottom: 6px; }
+.timeline-content p { color: var(--text-secondary); font-size: 0.85rem; }
+.timeline-time { font-size: 11px; color: var(--text-muted); margin-top: 8px; font-family: 'JetBrains Mono', monospace; }
+
+.agent-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+.agent-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 16px; text-align: center; }
+.agent-icon { font-size: 36px; margin-bottom: 12px; }
+.agent-name { font-size: 13px; font-weight: 700; color: var(--accent-orange); margin-bottom: 8px; }
+.agent-target { font-size: 11px; color: var(--text-secondary); line-height: 1.5; }
+.agent-status { font-size: 11px; margin-top: 8px; font-weight: 600; }
+
+.footer { text-align: center; padding: 60px 0; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 13px; }
+
+.reveal { opacity: 0; transform: translateY(40px); transition: all 0.8s cubic-bezier(0.4,0,0.2,1); }
+.reveal.visible { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+
+<section class="hero">
+  <div class="hero-content">
+    <div class="hero-badge"><span class="dot"></span> ROUND 3 IN PROGRESS</div>
+    <h1>深度迭代训练 Round 3</h1>
+    <p style="color: var(--text-secondary); font-size: 1.15rem; max-width: 650px; margin: 0 auto;">5个深度修复Agent正在并行工作，重点优化Wall Thickness、TPMS Boolean和Topology Healing，目标达到100%通过率。</p>
+    <div class="hero-stats">
+      <div class="hero-stat"><div class="value">5</div><div class="label">Active Agents</div></div>
+      <div class="hero-stat"><div class="value">14</div><div class="label">Targets</div></div>
+      <div class="hero-stat"><div class="value">280</div><div class="label">Test Cases</div></div>
+      <div class="hero-stat"><div class="value">95%+</div><div class="label">Target Rate</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="agents-section">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-tag">Deep Fix Agents</div>
+      <h2>5个深度修复Agent</h2>
+      <p>并行处理所有弱项修复</p>
+    </div>
+    <div class="agent-grid reveal">
+      <div class="agent-card">
+        <div class="agent-icon">📏</div>
+        <div class="agent-name">Wall Thickness Deep Fix</div>
+        <div class="agent-target">#11 Wall Thickness<br>70% → 95%+</div>
+        <div class="agent-status" style="color: var(--accent-orange);">优化中...</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">🧊</div>
+        <div class="agent-name">TPMS Deep Fix</div>
+        <div class="agent-target">#2 #9 Self-Int/Boolean<br>80% → 95%+</div>
+        <div class="agent-status" style="color: var(--accent-orange);">优化中...</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">🛡️</div>
+        <div class="agent-name">Robustness Enhancement</div>
+        <div class="agent-target">#3 Topology Bomb<br>80% → 95%+</div>
+        <div class="agent-status" style="color: var(--accent-orange);">优化中...</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">🕸️</div>
+        <div class="agent-name">Topology Healing</div>
+        <div class="agent-target">#10 Non-Manifold<br>80% → 95%+</div>
+        <div class="agent-status" style="color: var(--accent-orange);">优化中...</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">🔬</div>
+        <div class="agent-name">Deep Testing Agent</div>
+        <div class="agent-target">280测试<br>全面验证</div>
+        <div class="agent-status" style="color: var(--accent-orange);">测试中...</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="weaknesses-section">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-tag">Current Status</div>
+      <h2>Round 2 遗留弱项</h2>
+      <p>这些失败项在Round 2中通过率低于95%，正在被深度修复</p>
+    </div>
+    <div class="data-table-wrap reveal">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Failure Name</th>
+            <th>Round 2 Rate</th>
+            <th>Target Rate</th>
+            <th>Fix Agent</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>F-011</td>
+            <td>Wall Thickness Violation</td>
+            <td style="color: var(--accent-red); font-weight: 600;">70%</td>
+            <td style="color: var(--accent-green);">95%+</td>
+            <td>Wall Thickness Deep Fix</td>
+            <td><span class="status-badge status-warn">In Progress</span></td>
+          </tr>
+          <tr>
+            <td>F-002</td>
+            <td>TPMS Lattice Self-Intersection</td>
+            <td style="color: var(--accent-orange); font-weight: 600;">80%</td>
+            <td style="color: var(--accent-green);">95%+</td>
+            <td>TPMS Deep Fix</td>
+            <td><span class="status-badge status-warn">In Progress</span></td>
+          </tr>
+          <tr>
+            <td>F-003</td>
+            <td>Topology Bomb Defense</td>
+            <td style="color: var(--accent-orange); font-weight: 600;">80%</td>
+            <td style="color: var(--accent-green);">95%+</td>
+            <td>Robustness Enhancement</td>
+            <td><span class="status-badge status-warn">In Progress</span></td>
+          </tr>
+          <tr>
+            <td>F-009</td>
+            <td>Cooling Hole Boolean</td>
+            <td style="color: var(--accent-orange); font-weight: 600;">80%</td>
+            <td style="color: var(--accent-green);">95%+</td>
+            <td>TPMS Deep Fix</td>
+            <td><span class="status-badge status-warn">In Progress</span></td>
+          </tr>
+          <tr>
+            <td>F-010</td>
+            <td>Non-Manifold at Junction</td>
+            <td style="color: var(--accent-orange); font-weight: 600;">80%</td>
+            <td style="color: var(--accent-green);">95%+</td>
+            <td>Topology Healing</td>
+            <td><span class="status-badge status-wwarn">In Progress</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="timeline-section">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-tag">Process Flow</div>
+      <h2>深度修复时间线</h2>
+    </div>
+    <div class="timeline reveal">
+      <div class="timeline-item complete">
+        <div class="timeline-dot"></div>
+        <div class="timeline-content">
+          <h4>Round 1 Analysis | 第1轮分析</h4>
+          <p>识别14项CAD预处理失败，完成深度根因分析</p>
+          <div class="timeline-time">T+0 min</div>
+        </div>
+      </div>
+      <div class="timeline-item complete">
+        <div class="timeline-dot"></div>
+        <div class="timeline-content">
+          <h4>Round 2 Fixes | 第2轮修复</h4>
+          <p>部署5个修复模块，通过率88.6%</p>
+          <div class="timeline-time">T+12 min</div>
+        </div>
+      </div>
+      <div class="timeline-item active">
+        <div class="timeline-dot"></div>
+        <div class="timeline-content">
+          <h4>Round 3 Deep Fix | 第3轮深度修复</h4>
+          <p>5个深度修复Agent并行优化弱项，目标95%+</p>
+          <div class="timeline-time">T+15 min</div>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot"></div>
+        <div class="timeline-content">
+          <h4>Round 3 Testing | 第3轮测试</h4>
+          <p>280项全面对抗测试，验证修复效果</p>
+          <div class="timeline-time">T+25 min</div>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot"></div>
+        <div class="timeline-content">
+          <h4>Final Validation | 最终验证</h4>
+          <p>达到100%通过率，生成最终报告</p>
+          <div class="timeline-time">T+30 min</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <p>CAD Preprocessing Defense System — Round 3 Deep Fix Training</p>
+  <p style="margin-top:8px">2026 CAD Engineering Division | Deep Iteration in Progress...</p>
+</footer>
+
+<script>
+function createEl(tag, attrs, children) {
+  var el = document.createElement(tag);
+  if (attrs) { Object.keys(attrs).forEach(function(k) { if (k === 'textContent') el.textContent = attrs[k]; else if (k === 'style' && typeof attrs[k] === 'object') Object.assign(el.style, attrs[k]); else if (k === 'className') el.className = attrs[k]; else el.setAttribute(k, attrs[k]); }); }
+  if (children) { children.forEach(function(c) { if (typeof c === 'string') el.appendChild(document.createTextNode(c)); else if (c) el.appendChild(c); }); }
+  return el;
+}
+
+var observer = new IntersectionObserver(function(entries) { entries.forEach(function(e) { if(e.isIntersecting) e.target.classList.add('visible'); }); }, {threshold: 0.1});
+document.querySelectorAll('.reveal').forEach(function(el) { observer.observe(el); });
+
+// Auto-refresh every 30 seconds to check for updates
+setTimeout(function() { location.reload(); }, 30000);
+</script>
+</body>
+</html>

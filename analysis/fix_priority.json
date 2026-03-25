@@ -1,0 +1,78 @@
+{
+  "critical": [
+    {
+      "id": 2,
+      "name": "TPMS Lattice Self-Intersection",
+      "difficulty": "Very Hard"
+    },
+    {
+      "id": 4,
+      "name": "Infinite Refinement Loop",
+      "difficulty": "Medium"
+    },
+    {
+      "id": 5,
+      "name": "Combined Vector Attack",
+      "difficulty": "Very Hard"
+    },
+    {
+      "id": 11,
+      "name": "Wall Thickness Violation",
+      "difficulty": "Medium"
+    }
+  ],
+  "high": [
+    {
+      "id": 1,
+      "name": "Multi-Scale Gap Detection",
+      "difficulty": "Hard"
+    },
+    {
+      "id": 3,
+      "name": "Topology Bomb Defense",
+      "difficulty": "Medium"
+    },
+    {
+      "id": 6,
+      "name": "Near-Zero Face at Fillet",
+      "difficulty": "Medium"
+    },
+    {
+      "id": 7,
+      "name": "Involute Discretization",
+      "difficulty": "Medium"
+    },
+    {
+      "id": 8,
+      "name": "Class-A Continuity Check",
+      "difficulty": "Hard"
+    },
+    {
+      "id": 9,
+      "name": "Cooling Hole Boolean",
+      "difficulty": "Hard"
+    },
+    {
+      "id": 10,
+      "name": "Non-Manifold at Junction",
+      "difficulty": "Hard"
+    },
+    {
+      "id": 12,
+      "name": "Sliver Triangle Collapse",
+      "difficulty": "Medium"
+    },
+    {
+      "id": 14,
+      "name": "Saddle Curve Precision",
+      "difficulty": "Hard"
+    }
+  ],
+  "medium": [
+    {
+      "id": 13,
+      "name": "Draw Direction Analysis",
+      "difficulty": "Hard"
+    }
+  ]
+}
