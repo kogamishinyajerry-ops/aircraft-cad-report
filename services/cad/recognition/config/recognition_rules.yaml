@@ -1,0 +1,350 @@
+# CAD Recognition Rules Configuration
+# ====================================
+# This file defines rules for CAD component recognition.
+# Rules are evaluated in priority order (highest first).
+# Supports hot reload - changes take effect automatically.
+
+rules:
+  # Wing Skin Rules
+  - name: wing_skin_large_curved
+    component_type: wing_skin
+    priority: HIGH
+    confidence_boost: 0.15
+    description: Large curved surface with low sphericity = wing skin
+    tags: [wing, skin, aerodynamic]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: surface_area
+            operator: '>'
+            value: 50
+          - feature: compactness
+            operator: '<'
+            value: 0.1
+          - feature: sphericity
+            operator: '<'
+            value: 0.3
+
+  - name: wing_skin_thin
+    component_type: wing_skin
+    priority: NORMAL
+    confidence_boost: 0.1
+    description: Thin wing skin panel
+    tags: [wing, skin]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: aspect_ratio_LW
+            operator: '>'
+            value: 3.0
+          - feature: volume
+            operator: '<'
+            value: 100
+
+  # Wing Rib Rules
+  - name: wing_rib_ribbon_shape
+    component_type: wing_rib
+    priority: HIGH
+    confidence_boost: 0.2
+    description: Ribbon-like shape with moderate curvature
+    tags: [wing, rib, structure]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: aspect_ratio_LW
+            operator: between
+            value: 1.5
+            secondary_value: 5.0
+          - feature: aspect_ratio_WH
+            operator: '<'
+            value: 2.0
+          - feature: mean_curvature
+            operator: '>'
+            value: 0.03
+
+  - name: wing_rib_perforated
+    component_type: wing_rib
+    priority: NORMAL
+    confidence_boost: 0.1
+    description: Perforated rib with holes
+    tags: [wing, rib, perforated]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: euler_characteristic
+            operator: '>'
+            value: 2
+          - feature: genus
+            operator: '>'
+            value: 0
+          - feature: surface_area
+            operator: between
+            value: 10
+            secondary_value: 100
+
+  # Wing Spar Rules
+  - name: wing_spar_long_thin
+    component_type: wing_spar
+    priority: HIGH
+    confidence_boost: 0.15
+    description: Long thin structural member = spar
+    tags: [wing, spar, structure]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: aspect_ratio_LW
+            operator: '>'
+            value: 5.0
+          - feature: aspect_ratio_WH
+            operator: '<'
+            value: 1.0
+          - feature: compactness
+            operator: '<'
+            value: 0.05
+
+  # Stringer Rules
+  - name: stringer_very_long
+    component_type: stringer
+    priority: HIGH
+    confidence_boost: 0.2
+    description: Very long thin longitudinal member
+    tags: [stringer, structure, longitudinal]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: aspect_ratio_LW
+            operator: '>'
+            value: 10.0
+          - feature: volume
+            operator: '<'
+            value: 5
+          - feature: sphericity
+            operator: '>'
+            value: 0.3
+
+  # Bulkhead Rules
+  - name: bulkhead_circular
+    component_type: fuselage_bulkhead
+    priority: NORMAL
+    confidence_boost: 0.15
+    description: Circular or near-circular frame
+    tags: [fuselage, bulkhead, frame, circular]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: aspect_ratio_LW
+            operator: between
+            value: 0.8
+            secondary_value: 1.2
+          - feature: aspect_ratio_WH
+            operator: between
+            value: 0.8
+            secondary_value: 1.2
+          - feature: genus
+            operator: '>'
+            value: 0
+
+  - name: bulkhead_structural
+    component_type: fuselage_bulkhead
+    priority: NORMAL
+    confidence_boost: 0.1
+    description: Structural bulkhead
+    tags: [fuselage, bulkhead, structural]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: euler_characteristic
+            operator: '>'
+            value: 4
+          - feature: num_boundaries
+            operator: '=='
+            value: 0
+          - feature: surface_area
+            operator: '>'
+            value: 30
+
+  # Leading Edge Rules
+  - name: leading_edge_high_curvature
+    component_type: wing_le
+    priority: HIGH
+    confidence_boost: 0.2
+    description: High curvature region = leading edge
+    tags: [wing, leading_edge, aerodynamic, high_curvature]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: mean_curvature
+            operator: '>'
+            value: 0.15
+          - feature: max_curvature
+            operator: '>'
+            value: 0.5
+          - feature: sphericity
+            operator: '<'
+            value: 0.25
+
+  # Trailing Edge Rules
+  - name: trailing_edge_wedge
+    component_type: wing_te
+    priority: NORMAL
+    confidence_boost: 0.15
+    description: Wedge-shaped thin trailing edge
+    tags: [wing, trailing_edge, aerodynamic]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: aspect_ratio_WH
+            operator: '<'
+            value: 0.5
+          - feature: mean_curvature
+            operator: '<'
+            value: 0.1
+          - feature: compactness
+            operator: '<'
+            value: 0.03
+
+  # Stabilizer Rules
+  - name: horizontal_stabilizer
+    component_type: horizontal_stabilizer
+    priority: HIGH
+    confidence_boost: 0.1
+    description: Horizontal stabilizer tail surface
+    tags: [stabilizer, horizontal, tail]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: aspect_ratio_LW
+            operator: '>'
+            value: 4.0
+          - feature: surface_area
+            operator: between
+            value: 20
+            secondary_value: 200
+          - feature: sphericity
+            operator: '<'
+            value: 0.3
+
+  - name: vertical_stabilizer
+    component_type: vertical_stabilizer
+    priority: HIGH
+    confidence_boost: 0.1
+    description: Vertical stabilizer tail surface
+    tags: [stabilizer, vertical, tail]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: aspect_ratio_WH
+            operator: '>'
+            value: 2.0
+          - feature: aspect_ratio_LW
+            operator: '<'
+            value: 2.0
+          - feature: position_in_assembly_z
+            operator: '>'
+            value: 0.5
+
+  # Engine Pylon Rules
+  - name: engine_pylon_structural
+    component_type: engine_pylon
+    priority: HIGH
+    confidence_boost: 0.15
+    description: Structural pylon connecting engine to wing
+    tags: [pylon, engine, structure]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: aspect_ratio_LW
+            operator: between
+            value: 2.0
+            secondary_value: 8.0
+          - feature: compactness
+            operator: '<'
+            value: 0.08
+          - feature: volume
+            operator: between
+            value: 5
+            secondary_value: 50
+
+  # Fairing Rules
+  - name: fairing_streamlined
+    component_type: fairing
+    priority: NORMAL
+    confidence_boost: 0.1
+    description: Streamlined fairing shape
+    tags: [fairing, aerodynamic, streamlined]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: sphericity
+            operator: between
+            value: 0.15
+            secondary_value: 0.35
+          - feature: compactness
+            operator: '<'
+            value: 0.1
+          - feature: aspect_ratio_LW
+            operator: '>'
+            value: 2.0
+
+  # Landing Gear Rules
+  - name: landing_gear_cylinder
+    component_type: landing_gear
+    priority: HIGH
+    confidence_boost: 0.15
+    description: Cylindrical or near-cylindrical structure
+    tags: [landing_gear, cylinder, strut]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: aspect_ratio_LW
+            operator: '>'
+            value: 3.0
+          - feature: aspect_ratio_WH
+            operator: '<'
+            value: 1.5
+          - feature: mean_curvature
+            operator: '<'
+            value: 0.2
+          - feature: sphericity
+            operator: '<'
+            value: 0.3
+
+  # Door Rules
+  - name: door_panel
+    component_type: door
+    priority: NORMAL
+    confidence_boost: 0.15
+    description: Panel-like access door
+    tags: [door, panel, access]
+    enabled: true
+    conditions:
+      - logical_op: AND
+        conditions:
+          - feature: aspect_ratio_LW
+            operator: between
+            value: 0.5
+            secondary_value: 2.0
+          - feature: aspect_ratio_WH
+            operator: '>'
+            value: 1.5
+          - feature: compactness
+            operator: '>'
+            value: 0.02
+          - feature: compactness
+            operator: '<'
+            value: 0.15
